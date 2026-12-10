@@ -113,14 +113,16 @@ curl -X POST http://localhost:8787/api/references/<id>/approve \
 Use the streamable HTTP endpoint:
 
 ```text
-http://<trader-server-host>:8787/mcp
+https://design.ossidev.dk/mcp
 ```
 
-If `OPEN_DESIGN_API_KEY` is configured, clients must send:
+Clients must send:
 
 ```text
 Authorization: Bearer <key>
 ```
+
+The API key is stored only in `~/opendesign/.env` on the trader server. On the server itself the service is still bound to localhost and is exposed externally through the Caddy block documented in `deploy/caddy/design.ossidev.dk.caddy`.
 
 ## Status
 

@@ -1,0 +1,16 @@
+# Fragment for the server-wide /etc/caddy/Caddyfile on 207.180.234.72.
+# Keep the root-owned Caddyfile as the canonical live config; this file documents
+# the Open Design block so future deploys do not remove it accidentally.
+
+design.ossidev.dk {
+	reverse_proxy 127.0.0.1:8787
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+}

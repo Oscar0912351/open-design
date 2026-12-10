@@ -232,8 +232,8 @@ async function loadRequests() {
   ]);
   document.querySelector('#request-stats').innerHTML = [
     [stats.requests_24h, 'requests / 24h'],
-    [stats.avg_ms_24h ? `${stats.avg_ms_24h}ms` : '—', 'average latency'],
-    [stats.p95_ms_24h ? `${stats.p95_ms_24h}ms` : '—', 'p95 latency']
+    [stats.avg_ms_24h === null || stats.avg_ms_24h === undefined ? '—' : `${stats.avg_ms_24h}ms`, 'average latency'],
+    [stats.p95_ms_24h === null || stats.p95_ms_24h === undefined ? '—' : `${stats.p95_ms_24h}ms`, 'p95 latency']
   ].map(([value, label]) => `<article class="console-stat"><strong>${value}</strong><span>${label}</span></article>`).join('');
   document.querySelector('#requests-table').innerHTML = rows.map((row) => `<tr>
     <td>${new Date(row.created_at).toLocaleString()}</td>

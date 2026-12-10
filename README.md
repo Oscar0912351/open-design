@@ -108,6 +108,17 @@ curl -X POST http://localhost:8787/api/references/<id>/approve \
   --data '{"quality_score":86,"why_it_works":"Strong hierarchy and restrained typography."}'
 ```
 
+## Web interface
+
+The service now includes:
+
+- Public landing page at `https://design.ossidev.dk/`
+- Private console at `https://design.ossidev.dk/app`
+- Reference gallery with internal-use screenshot crops, palettes, typography and detailed analysis
+- API-key reveal/copy flow after authenticating with the key
+- MCP setup instructions and client configuration snippets
+- Request observability backed by the `api_requests` table
+
 ## MCP client configuration
 
 Use the streamable HTTP endpoint:

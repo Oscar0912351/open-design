@@ -16,4 +16,4 @@ COPY --from=build /app/dist ./dist
 COPY db ./db
 RUN mkdir -p /app/assets
 EXPOSE 8787
-CMD ["sh", "-c", "node dist/scripts/migrate.js && node dist/src/server.js"]
+CMD ["sh", "-c", "node dist/scripts/migrate.js && node dist/scripts/seed.js && node dist/src/server.js"]

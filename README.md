@@ -45,7 +45,26 @@ curl http://localhost:8787/health
 curl -H "Authorization: Bearer $OPEN_DESIGN_API_KEY" http://localhost:8787/api/patterns
 ```
 
-The Postgres container is exposed on host port `5435` for local inspection. The API/MCP server is exposed on `8787`.
+The Postgres container is exposed only on `127.0.0.1:5435` for local inspection. The API/MCP server is exposed only on `127.0.0.1:8787` because the first version is private/internal.
+
+## Deploy to the trader server
+
+From a checkout on Oscar's Windows PC in Git Bash/WSL:
+
+```bash
+cd /c/Users/oscar/Desktop/APPS/SIDEQUESTS/open-design
+bash scripts/deploy/deploy-local.sh
+```
+
+The script packages the checkout, uploads it to `~/opendesign` on `207.180.234.72`, creates a server-local `.env` with a generated `OPEN_DESIGN_API_KEY` on first deploy, runs `docker compose up --build -d`, and verifies `http://127.0.0.1:8787/health`.
+
+Useful overrides:
+
+```bash
+OPEN_DESIGN_REMOTE=root@207.180.234.72
+OPEN_DESIGN_REMOTE_DIR=opendesign
+OPEN_DESIGN_SSH_KEY="$HOME/.ssh/id_ed25519_contabo_passwordless"
+```
 
 ## Local development
 

@@ -1,15 +1,21 @@
 const loginView = document.querySelector('#login-view');
 const consoleShell = document.querySelector('#console-shell');
-const loginForm = document.querySelector('#login-form');
-const loginError = document.querySelector('#login-error');
-const keyInput = document.querySelector('#api-key-input');
+const loginMain = document.querySelector('#login-main');
+const twofaForm = document.querySelector('#twofa-form');
+const oauthMessage = document.querySelector('#oauth-message');
 const referenceGrid = document.querySelector('#reference-grid');
 const modal = document.querySelector('#reference-modal');
 const modalContent = document.querySelector('#modal-content');
 
+const PKCE_KEY = 'open-design.pkce';
+const ACCESS_KEY = 'open-design.access-token';
+const REFRESH_KEY = 'open-design.refresh-token';
+
 const state = {
-  key: localStorage.getItem('open-design-api-key') || '',
-  serverKey: '',
+  accessToken: sessionStorage.getItem(ACCESS_KEY) || '',
+  refreshToken: sessionStorage.getItem(REFRESH_KEY) || '',
+  user: null,
+  pending2FAToken: '',
   references: [],
   objectUrls: []
 };
@@ -18,17 +24,96 @@ function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
 }
 
-async function api(path, options = {}) {
+function base64Url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function createPkcePair() {
+  const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  return { verifier, challenge: base64Url(new Uint8Array(digest)) };
+}
+
+async function beginPkce() {
+  const pair = await createPkcePair();
+  const oauthState = base64Url(crypto.getRandomValues(new Uint8Array(18)));
+  sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier: pair.verifier, state: oauthState, ts: Date.now() }));
+  return { ...pair, state: oauthState };
+}
+
+function takePkceSession() {
+  try {
+    const raw = sessionStorage.getItem(PKCE_KEY);
+    sessionStorage.removeItem(PKCE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed.verifier || !parsed.state || Date.now() - parsed.ts > 15 * 60_000) return null;
+    return { verifier: parsed.verifier, state: parsed.state };
+  } catch {
+    return null;
+  }
+}
+
+function storeTokens(data) {
+  if (!data.accessToken) return;
+  state.accessToken = data.accessToken;
+  sessionStorage.setItem(ACCESS_KEY, state.accessToken);
+  if (data.refreshToken) {
+    state.refreshToken = data.refreshToken;
+    sessionStorage.setItem(REFRESH_KEY, state.refreshToken);
+  }
+}
+
+function clearTokens() {
+  state.accessToken = '';
+  state.refreshToken = '';
+  sessionStorage.removeItem(ACCESS_KEY);
+  sessionStorage.removeItem(REFRESH_KEY);
+}
+
+async function rawJson(path, options = {}) {
   const response = await fetch(path, {
     ...options,
     headers: {
-      authorization: `Bearer ${state.key}`,
       ...(options.body ? { 'content-type': 'application/json' } : {}),
       ...(options.headers || {})
     }
   });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || data.message || `${response.status} ${response.statusText}`);
+  return data;
+}
+
+async function refreshSession() {
+  if (!state.refreshToken) return false;
+  try {
+    const data = await rawJson('/api/auth/ossi/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ refreshToken: state.refreshToken })
+    });
+    storeTokens(data);
+    return Boolean(state.accessToken);
+  } catch {
+    clearTokens();
+    return false;
+  }
+}
+
+async function api(path, options = {}, retry = true) {
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      authorization: `Bearer ${state.accessToken}`,
+      ...(options.body ? { 'content-type': 'application/json' } : {}),
+      ...(options.headers || {})
+    }
+  });
+  if (response.status === 401 && retry && await refreshSession()) return api(path, options, false);
   if (response.status === 401) throw new Error('unauthorized');
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || `${response.status} ${response.statusText}`);
+  }
   return response;
 }
 
@@ -57,48 +142,128 @@ function setAuthenticated(authenticated) {
   consoleShell.hidden = !authenticated;
 }
 
-async function boot() {
-  if (!state.key) return;
-  try {
-    await apiJson('/api/stats');
-    setAuthenticated(true);
-    await loadConsole();
-  } catch {
-    localStorage.removeItem('open-design-api-key');
-    state.key = '';
-    setAuthenticated(false);
-  }
+function showLoginMessage(message = '') {
+  oauthMessage.textContent = message;
+  oauthMessage.hidden = !message;
 }
 
-loginForm.addEventListener('submit', async (event) => {
+async function startOAuth(provider) {
+  showLoginMessage('Opening OSSI Central…');
+  const [config, pair] = await Promise.all([rawJson('/api/auth/config'), beginPkce()]);
+  const url = new URL(`${config.central_origin}/api/auth/oauth/${provider}`);
+  url.searchParams.set('app', config.central_app_id);
+  url.searchParams.set('client', 'web');
+  url.searchParams.set('intent', 'login');
+  url.searchParams.set('next', '/');
+  url.searchParams.set('state', pair.state);
+  url.searchParams.set('code_challenge', pair.challenge);
+  url.searchParams.set('code_challenge_method', 'S256');
+  window.location.assign(url.toString());
+}
+
+document.querySelectorAll('[data-provider]').forEach((button) => {
+  button.addEventListener('click', () => startOAuth(button.dataset.provider).catch((error) => {
+    showLoginMessage(error.message || 'Could not start OSSI Central sign-in.');
+  }));
+});
+
+function showTwoFactor() {
+  loginMain.hidden = true;
+  twofaForm.hidden = false;
+}
+
+function hideTwoFactor() {
+  loginMain.hidden = false;
+  twofaForm.hidden = true;
+}
+
+async function completeLogin(data) {
+  if (data.requires2FA && data.pending2FAToken) {
+    state.pending2FAToken = data.pending2FAToken;
+    window.history.replaceState({}, '', '/app');
+    showTwoFactor();
+    return;
+  }
+  if (!data.accessToken) throw new Error('OSSI Central did not return an access token.');
+  storeTokens(data);
+  window.history.replaceState({}, '', '/app');
+  await boot();
+}
+
+twofaForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  loginError.textContent = '';
-  state.key = keyInput.value.trim();
+  const error = document.querySelector('#twofa-error');
+  error.textContent = '';
   try {
-    await apiJson('/api/stats');
-    localStorage.setItem('open-design-api-key', state.key);
-    setAuthenticated(true);
-    await loadConsole();
-  } catch {
-    loginError.textContent = 'Could not connect. Check the API key and try again.';
+    const data = await rawJson('/api/auth/ossi/2fa', {
+      method: 'POST',
+      body: JSON.stringify({
+        pending2FAToken: state.pending2FAToken,
+        totpCode: document.querySelector('#twofa-code').value.trim()
+      })
+    });
+    hideTwoFactor();
+    await completeLogin(data);
+  } catch (err) {
+    error.textContent = err.message || 'Could not verify the code.';
   }
 });
 
+async function handleOAuthCallback() {
+  loginMain.hidden = false;
+  showLoginMessage('Completing OSSI Central sign-in…');
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  const pkce = takePkceSession();
+  if (!code || !pkce || params.get('state') !== pkce.state) {
+    window.history.replaceState({}, '', '/app');
+    showLoginMessage('The sign-in link expired or was already used. Try again.');
+    return;
+  }
+  try {
+    const data = await rawJson('/api/auth/ossi/exchange', {
+      method: 'POST',
+      body: JSON.stringify({ code, code_verifier: pkce.verifier })
+    });
+    showLoginMessage('');
+    await completeLogin(data);
+  } catch (error) {
+    window.history.replaceState({}, '', '/app');
+    showLoginMessage(error.message || 'OSSI Central sign-in could not be completed.');
+  }
+}
+
+async function boot() {
+  if (!state.accessToken && state.refreshToken) await refreshSession();
+  if (!state.accessToken) {
+    setAuthenticated(false);
+    return;
+  }
+  try {
+    const session = await apiJson('/api/auth/session');
+    if (session.kind !== 'central_user') throw new Error('central_login_required');
+    state.user = session.user;
+    document.querySelector('#sidebar-user').textContent = session.user.username || session.user.email || 'OSSI user';
+    setAuthenticated(true);
+    await loadConsole();
+  } catch {
+    clearTokens();
+    setAuthenticated(false);
+    showLoginMessage('Your OSSI account is not approved for Open Design, or the session expired.');
+  }
+}
+
 document.querySelector('#logout-button').addEventListener('click', () => {
-  localStorage.removeItem('open-design-api-key');
-  window.location.reload();
+  clearTokens();
+  window.location.href = '/app';
 });
 
 async function loadConsole() {
-  await Promise.all([loadOverview(), loadReferences(), loadRequests()]);
+  await Promise.all([loadOverview(), loadReferences(), loadApiKeys(), loadRequests()]);
 }
 
 async function loadOverview() {
-  const [publicStats, credentials] = await Promise.all([
-    apiJson('/api/public-stats'),
-    apiJson('/api/console-credentials')
-  ]);
-  state.serverKey = credentials.api_key;
+  const publicStats = await apiJson('/api/public-stats');
   document.querySelector('#console-stats').innerHTML = [
     [publicStats.approved_references, 'approved references'],
     [publicStats.assets, 'visual assets'],
@@ -108,23 +273,50 @@ async function loadOverview() {
   const average = publicStats.average_quality ?? 0;
   document.querySelector('#average-quality').textContent = average ? `${average}/100` : '—';
   document.querySelector('#quality-ring-value').textContent = average || '—';
-  document.querySelector('.quality-ring')?.style.setProperty('--score', average || 0);
 }
-
-document.querySelector('#reveal-key').addEventListener('click', (event) => {
-  const target = document.querySelector('#api-key-value');
-  const revealed = target.textContent === state.serverKey;
-  target.textContent = revealed ? '••••••••••••••••' : state.serverKey;
-  event.currentTarget.textContent = revealed ? 'Reveal' : 'Hide';
-});
-
-document.querySelector('#copy-key').addEventListener('click', async () => {
-  await navigator.clipboard.writeText(state.serverKey || state.key);
-});
 
 document.querySelectorAll('.copy').forEach((button) => {
   button.addEventListener('click', async () => navigator.clipboard.writeText(button.dataset.copy));
 });
+
+async function loadApiKeys() {
+  const rows = await apiJson('/api/api-keys');
+  document.querySelector('#keys-table').innerHTML = rows.map((key) => {
+    const revoked = Boolean(key.revoked_at);
+    return `<tr>
+      <td>${escapeHtml(key.name)}</td>
+      <td><code>${escapeHtml(key.prefix)}…</code></td>
+      <td>${new Date(key.created_at).toLocaleDateString()}</td>
+      <td>${key.last_used_at ? new Date(key.last_used_at).toLocaleString() : 'Never'}</td>
+      <td><span class="${revoked ? 'status-error' : 'status-ok'}">${revoked ? 'Revoked' : 'Active'}</span></td>
+      <td>${revoked ? '' : `<button class="text-button danger" type="button" data-revoke-key="${key.id}">Revoke</button>`}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6">No API keys yet.</td></tr>';
+}
+
+document.querySelector('#keys-table').addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-revoke-key]');
+  if (!button) return;
+  if (!confirm('Revoke this API key? Agents using it will stop working.')) return;
+  await api(`/api/api-keys/${button.dataset.revokeKey}`, { method: 'DELETE' });
+  await loadApiKeys();
+});
+
+document.querySelector('#create-key-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const input = document.querySelector('#key-name');
+  const data = await apiJson('/api/api-keys', {
+    method: 'POST',
+    body: JSON.stringify({ name: input.value.trim() })
+  });
+  input.value = '';
+  document.querySelector('#created-key-panel').hidden = false;
+  document.querySelector('#created-key-value').textContent = data.api_key;
+  document.querySelector('#copy-created-key').onclick = () => navigator.clipboard.writeText(data.api_key);
+  await loadApiKeys();
+});
+
+document.querySelector('#refresh-keys').addEventListener('click', () => loadApiKeys().catch(console.error));
 
 function paletteColors(reference) {
   return reference.color_palettes?.[0]?.colors?.map((color) => color.hex).filter(Boolean) ?? [];
@@ -191,7 +383,7 @@ async function openReferenceModal(reference) {
   modalContent.innerHTML = `<div class="modal-grid">
     <div class="modal-media">${asset ? `<img id="modal-image" alt="${escapeHtml(reference.title)} full reference">` : ''}</div>
     <div class="modal-copy">
-      <div class="eyebrow">quality ${reference.quality_score ?? '—'}/100</div>
+      <p class="kicker">quality ${reference.quality_score ?? '—'}/100</p>
       <h2>${escapeHtml(reference.title)}</h2>
       <a class="source-link" href="${escapeHtml(reference.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(reference.source_url)} ↗</a>
       <h4>Palette</h4>
@@ -237,12 +429,13 @@ async function loadRequests() {
   ].map(([value, label]) => `<article class="console-stat"><strong>${value}</strong><span>${label}</span></article>`).join('');
   document.querySelector('#requests-table').innerHTML = rows.map((row) => `<tr>
     <td>${new Date(row.created_at).toLocaleString()}</td>
+    <td>${escapeHtml(row.actor_type || 'unknown')}</td>
     <td>${escapeHtml(row.client_kind)}</td>
     <td>${escapeHtml(row.method)}</td>
     <td>${escapeHtml(row.path)}</td>
     <td class="${row.status_code < 400 ? 'status-ok' : 'status-error'}">${row.status_code}</td>
     <td>${row.duration_ms}ms</td>
-  </tr>`).join('') || '<tr><td colspan="6">No requests recorded yet.</td></tr>';
+  </tr>`).join('') || '<tr><td colspan="7">No requests recorded yet.</td></tr>';
 }
 
 document.querySelectorAll('.side-nav a').forEach((link) => {
@@ -252,4 +445,8 @@ document.querySelectorAll('.side-nav a').forEach((link) => {
   });
 });
 
-boot();
+if (window.location.pathname === '/oauth-callback') {
+  handleOAuthCallback();
+} else {
+  boot();
+}

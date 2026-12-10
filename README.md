@@ -115,7 +115,7 @@ The service now includes:
 - Public landing page at `https://design.ossidev.dk/`
 - Private console at `https://design.ossidev.dk/app`
 - Reference gallery with internal-use screenshot crops, palettes, typography and detailed analysis
-- API-key reveal/copy flow after authenticating with the key
+- OSSI Central sign-in with PKCE; API keys are created and revoked inside the console
 - MCP setup instructions and client configuration snippets
 - Request observability backed by the `api_requests` table
 
@@ -133,7 +133,7 @@ Clients must send:
 Authorization: Bearer <key>
 ```
 
-The API key is stored only in `~/opendesign/.env` on the trader server. On the server itself the service is still bound to localhost and is exposed externally through the Caddy block documented in `deploy/caddy/design.ossidev.dk.caddy`.
+Create agent keys in the console under **Access**. Keys are stored as SHA-256 hashes, shown plaintext only once, and can be revoked without rotating other clients. `OPEN_DESIGN_API_KEY` in `~/opendesign/.env` is only the server bootstrap/service key for imports and legacy automation — it is not the console login. On the server itself the service is still bound to localhost and is exposed externally through the Caddy block documented in `deploy/caddy/design.ossidev.dk.caddy`.
 
 ## First curated batch
 

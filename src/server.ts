@@ -2,7 +2,7 @@ import Fastify, { type FastifyReply } from 'fastify';
 import { createReadStream } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import { config } from './config.js';
@@ -19,18 +19,36 @@ import {
   searchReferences
 } from './designService.js';
 import { createMcpServer } from './mcp.js';
+import { authenticateBearerToken, principalActor, type Principal } from './auth.js';
 
 const app = Fastify({ logger: true, bodyLimit: 20 * 1024 * 1024 });
 const webDir = path.resolve(process.cwd(), 'web');
-const publicPaths = new Set(['/health', '/', '/app', '/app/', '/styles.css', '/landing.js', '/app.js', '/favicon.svg']);
+const publicPaths = new Set([
+  '/health',
+  '/',
+  '/app',
+  '/app/',
+  '/oauth-callback',
+  '/styles.css',
+  '/landing.js',
+  '/app.js',
+  '/favicon.svg',
+  '/api/auth/config',
+  '/api/auth/ossi/exchange',
+  '/api/auth/ossi/refresh',
+  '/api/auth/ossi/2fa'
+]);
 
 app.addHook('onRequest', async (request, reply) => {
   const pathname = request.url.split('?')[0];
   if (publicPaths.has(pathname) || pathname.startsWith('/api/public-')) return;
-  if (!config.apiKey) return;
-  if (request.headers.authorization !== `Bearer ${config.apiKey}`) {
+  const match = /^Bearer\s+(.+)$/.exec(String(request.headers.authorization ?? ''));
+  const principal = match ? await authenticateBearerToken(match[1]) : null;
+  if (!principal) {
     await reply.code(401).send({ error: 'unauthorized' });
+    return;
   }
+  (request as typeof request & { principal?: Principal }).principal = principal;
 });
 
 app.addHook('onResponse', async (request, reply) => {
@@ -39,15 +57,17 @@ app.addHook('onResponse', async (request, reply) => {
   if (pathname.startsWith('/api/public-')) return;
   try {
     await query(
-      `INSERT INTO api_requests (method, path, status_code, duration_ms, user_agent, client_kind)
-       VALUES ($1,$2,$3,$4,$5,$6)`,
+      `INSERT INTO api_requests (method, path, status_code, duration_ms, user_agent, client_kind, actor_type, actor_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
       [
         request.method,
         pathname,
         reply.statusCode,
         Math.round((request as typeof request & { elapsedTime?: number }).elapsedTime ?? 0),
         String(request.headers['user-agent'] ?? '').slice(0, 240) || null,
-        pathname === '/mcp' ? 'mcp' : 'api'
+        pathname === '/mcp' ? 'mcp' : 'api',
+        principalActor((request as typeof request & { principal?: Principal }).principal).actorType,
+        principalActor((request as typeof request & { principal?: Principal }).principal).actorId
       ]
     );
   } catch (error) {
@@ -69,6 +89,7 @@ async function sendWebFile(reply: FastifyReply, filename: string, contentType: s
 app.get('/', async (_request, reply) => sendWebFile(reply, 'index.html', 'text/html; charset=utf-8'));
 app.get('/app', async (_request, reply) => sendWebFile(reply, 'app.html', 'text/html; charset=utf-8'));
 app.get('/app/', async (_request, reply) => sendWebFile(reply, 'app.html', 'text/html; charset=utf-8'));
+app.get('/oauth-callback', async (_request, reply) => sendWebFile(reply, 'app.html', 'text/html; charset=utf-8'));
 app.get('/styles.css', async (_request, reply) => sendWebFile(reply, 'styles.css', 'text/css; charset=utf-8'));
 app.get('/landing.js', async (_request, reply) => sendWebFile(reply, 'landing.js', 'text/javascript; charset=utf-8'));
 app.get('/app.js', async (_request, reply) => sendWebFile(reply, 'app.js', 'text/javascript; charset=utf-8'));
@@ -136,7 +157,7 @@ app.get('/api/requests', async (request) => {
   const q = request.query as Record<string, string | undefined>;
   const limit = Math.min(Math.max(Number(q.limit ?? 50), 1), 200);
   const result = await query(
-    `SELECT id, created_at, method, path, status_code, duration_ms, user_agent, client_kind
+    `SELECT id, created_at, method, path, status_code, duration_ms, user_agent, client_kind, actor_type, actor_id
      FROM api_requests
      ORDER BY created_at DESC
      LIMIT $1`,
@@ -145,14 +166,121 @@ app.get('/api/requests', async (request) => {
   return result.rows;
 });
 
-app.get('/api/console-credentials', async (_request, reply) => {
-  if (!config.apiKey) return reply.code(503).send({ error: 'api_key_not_configured' });
+app.get('/api/auth/config', async () => ({
+  central_origin: config.centralOrigin,
+  central_app_id: config.centralAppId,
+  central_client_id: config.centralClientId,
+  oauth_providers: ['google', 'github', 'discord']
+}));
+
+async function proxyCentralPost(reply: FastifyReply, pathName: string, body: unknown) {
+  try {
+    const response = await fetch(`${config.centralApiUrl}/${pathName}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000)
+    });
+    const payload = await response.json().catch(() => ({ error: 'invalid_central_response' }));
+    return reply.code(response.status).send(payload);
+  } catch {
+    return reply.code(503).send({ error: 'central_unavailable' });
+  }
+}
+
+app.post('/api/auth/ossi/exchange', async (request, reply) => {
+  const body = z.object({ code: z.string().min(1), code_verifier: z.string().min(1) }).parse(request.body);
+  return proxyCentralPost(reply, 'auth/oauth/exchange', {
+    code: body.code,
+    client_id: config.centralClientId,
+    code_verifier: body.code_verifier
+  });
+});
+
+app.post('/api/auth/ossi/refresh', async (request, reply) => {
+  const body = z.object({ refreshToken: z.string().min(1) }).parse(request.body);
+  return proxyCentralPost(reply, 'auth/refresh', { refreshToken: body.refreshToken });
+});
+
+app.post('/api/auth/ossi/2fa', async (request, reply) => {
+  const body = z.object({
+    pending2FAToken: z.string().min(1),
+    totpCode: z.string().optional(),
+    backupCode: z.string().optional()
+  }).parse(request.body);
+  return proxyCentralPost(reply, 'auth/2fa/challenge', {
+    pending2FAToken: body.pending2FAToken,
+    ...(body.totpCode ? { totpCode: body.totpCode } : {}),
+    ...(body.backupCode ? { backupCode: body.backupCode } : {}),
+    app: config.centralAppId
+  });
+});
+
+app.get('/api/auth/session', async (request, reply) => {
+  const principal = (request as typeof request & { principal?: Principal }).principal;
+  if (!principal) return reply.code(401).send({ error: 'unauthorized' });
+  if (principal.kind === 'central_user') {
+    return { authenticated: true, kind: 'central_user', user: principal.user };
+  }
+  if (principal.kind === 'api_key') {
+    return { authenticated: true, kind: 'api_key', key_id: principal.id, username: principal.username };
+  }
+  return { authenticated: true, kind: 'service' };
+});
+
+function requireCentralUser(request: unknown) {
+  const principal = (request as { principal?: Principal }).principal;
+  return principal?.kind === 'central_user' ? principal : null;
+}
+
+app.get('/api/api-keys', async (request, reply) => {
+  const principal = requireCentralUser(request);
+  if (!principal) return reply.code(403).send({ error: 'central_login_required' });
+  const result = await query(
+    `SELECT id, created_at, updated_at, revoked_at, last_used_at, name, prefix
+     FROM api_keys
+     WHERE central_user_id = $1
+     ORDER BY created_at DESC`,
+    [principal.id]
+  );
+  return result.rows;
+});
+
+app.post('/api/api-keys', async (request, reply) => {
+  const principal = requireCentralUser(request);
+  if (!principal) return reply.code(403).send({ error: 'central_login_required' });
+  const body = z.object({ name: z.string().trim().min(1).max(80) }).parse(request.body);
+  const plaintext = `odk_${randomBytes(32).toString('base64url')}`;
+  const prefix = plaintext.slice(0, 12);
+  const keyHash = createHash('sha256').update(plaintext).digest('hex');
+  const result = await query(
+    `INSERT INTO api_keys (central_user_id, central_username, central_email, name, prefix, key_hash)
+     VALUES ($1,$2,$3,$4,$5,$6)
+     RETURNING id, created_at, name, prefix`,
+    [principal.id, principal.user.username || null, principal.user.email || null, body.name, prefix, keyHash]
+  );
   return {
-    api_key: config.apiKey,
-    key_hint: `••••${config.apiKey.slice(-4)}`,
+    ...result.rows[0],
+    api_key: plaintext,
     mcp_url: 'https://design.ossidev.dk/mcp',
-    api_url: 'https://design.ossidev.dk'
+    api_url: 'https://design.ossidev.dk',
+    note: 'Denne nøgle vises kun nu. Gem den sikkert.'
   };
+});
+
+app.delete('/api/api-keys/:id', async (request, reply) => {
+  const principal = requireCentralUser(request);
+  if (!principal) return reply.code(403).send({ error: 'central_login_required' });
+  const params = z.object({ id: z.string().uuid() }).parse(request.params);
+  const result = await query(
+    `UPDATE api_keys
+     SET revoked_at = now(), updated_at = now()
+     WHERE id = $1 AND central_user_id = $2 AND revoked_at IS NULL
+     RETURNING id, revoked_at`,
+    [params.id, principal.id]
+  );
+  if (!result.rowCount) return reply.code(404).send({ error: 'api_key_not_found' });
+  return { revoked: true, id: params.id };
 });
 
 app.post('/api/references', async (request, reply) => {

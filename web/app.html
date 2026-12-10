@@ -4,54 +4,66 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Open Design Console</title>
-  <meta name="description" content="Private Open Design console for references, setup, API access and request analytics.">
+  <meta name="description" content="Private Open Design console for references, API keys, setup and request analytics.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="console-body">
-  <div class="site-noise"></div>
-
   <main id="login-view" class="login-view">
-    <section class="login-card">
-      <div class="brand login-brand"><span class="brand-mark"><span></span></span><span>Open Design</span></div>
-      <div class="eyebrow">Private console</div>
-      <h1>Unlock the design library.</h1>
-      <p>Enter the API key configured on the trader server. It is stored only in this browser’s local storage.</p>
-      <form id="login-form">
-        <label for="api-key-input">API key</label>
-        <input id="api-key-input" type="password" autocomplete="current-password" placeholder="••••••••••••••••" required>
-        <button class="button primary full" type="submit">Connect console</button>
-        <div id="login-error" class="form-error" role="alert"></div>
+    <section class="login-panel">
+      <a class="brand" href="/"><span class="brand-glyph"></span><span>Open Design</span></a>
+      <div id="login-main">
+        <p class="kicker">Private console</p>
+        <h1>Sign in with OSSI Central.</h1>
+        <p>Access is limited to approved OSSI administrators. API keys are created inside the console — they are never the login mechanism.</p>
+        <div id="oauth-message" class="oauth-message" role="status" hidden></div>
+        <div class="provider-list" aria-label="OSSI Central providers">
+          <button class="provider-button" type="button" data-provider="google">Continue with Google</button>
+          <button class="provider-button" type="button" data-provider="github">Continue with GitHub</button>
+          <button class="provider-button" type="button" data-provider="discord">Continue with Discord</button>
+        </div>
+      </div>
+      <form id="twofa-form" hidden>
+        <p class="kicker">Two-factor authentication</p>
+        <h1>Enter your security code.</h1>
+        <p>Central requires a one-time code before Open Design can create the session.</p>
+        <label for="twofa-code">Authentication code</label>
+        <input id="twofa-code" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" required>
+        <button class="button light full" type="submit">Verify and continue</button>
+        <div id="twofa-error" class="form-error" role="alert"></div>
       </form>
-      <a class="login-back" href="/">← Back to landing page</a>
+      <a class="quiet-link" href="/">← Back to landing page</a>
     </section>
   </main>
 
   <div id="console-shell" class="console-shell" hidden>
-    <aside class="sidebar">
-      <a class="brand" href="/"><span class="brand-mark"><span></span></span><span>Open Design</span></a>
-      <nav class="side-nav">
+    <aside class="console-sidebar">
+      <a class="brand" href="/"><span class="brand-glyph"></span><span>Open Design</span></a>
+      <nav class="side-nav" aria-label="Console">
         <a href="#overview" class="active">Overview</a>
+        <a href="#access">Access</a>
         <a href="#library">Library</a>
         <a href="#setup">Setup</a>
         <a href="#requests">Requests</a>
       </nav>
-      <div class="sidebar-note">
-        <span class="pulse-dot"></span>
-        <div><b>Live MCP</b><small>design.ossidev.dk</small></div>
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <span class="user-dot"></span>
+          <div><b id="sidebar-user">OSSI user</b><small>Central session</small></div>
+        </div>
+        <button id="logout-button" class="button outline small full" type="button">Log out</button>
       </div>
-      <button id="logout-button" class="button ghost small">Log out</button>
     </aside>
 
     <main class="console-main">
       <header class="console-header">
         <div>
-          <div class="eyebrow">Design intelligence console</div>
-          <h1>Curated references, not noise.</h1>
+          <p class="kicker">Design intelligence</p>
+          <h1>Curated references, executable taste.</h1>
         </div>
         <div class="header-actions">
           <input id="library-search" type="search" placeholder="Search references…">
-          <button id="refresh-button" class="button secondary small">Refresh</button>
+          <button id="refresh-button" class="button outline small" type="button">Refresh</button>
         </div>
       </header>
 
@@ -60,38 +72,69 @@
         <div class="overview-grid">
           <article class="panel large-panel">
             <div class="panel-heading"><span>Library quality</span><b id="average-quality">—</b></div>
-            <div class="quality-visual">
-              <div class="quality-ring"><span id="quality-ring-value">—</span></div>
+            <div class="quality-panel">
+              <div class="quality-number" id="quality-ring-value">—</div>
               <div>
                 <h2>High-signal references with implementation-ready analysis.</h2>
-                <p>Every approved reference includes curated rationale, extracted palette and typography signals, tags, patterns and internal-use visual crops.</p>
+                <p>Approved references include curated rationale, palette and typography signals, tags, patterns and internal-use visual crops.</p>
               </div>
             </div>
           </article>
-          <article class="panel key-panel">
-            <div class="panel-heading"><span>API key</span><button id="reveal-key" class="text-button">Reveal</button></div>
-            <code id="api-key-value">••••••••••••••••</code>
-            <p>Single-user internal access. Keep this key out of repos, prompts and public client-side code.</p>
-            <button id="copy-key" class="button secondary small">Copy key</button>
+          <article class="panel compact-panel">
+            <div class="panel-heading"><span>Endpoint</span></div>
+            <code class="endpoint-line">https://design.ossidev.dk/mcp</code>
+            <p>Streamable HTTP MCP. Use a key from Access — not your OSSI login.</p>
+            <button class="button outline small copy" data-copy="https://design.ossidev.dk/mcp" type="button">Copy endpoint</button>
+          </article>
+        </div>
+      </section>
+
+      <section id="access" class="console-section">
+        <div class="section-row">
+          <div><p class="kicker">Access</p><h2>API keys</h2></div>
+        </div>
+        <div class="access-grid">
+          <article class="panel">
+            <h3>Create a key</h3>
+            <p>Create one key per agent or environment. The plaintext key is shown only once.</p>
+            <form id="create-key-form" class="key-form">
+              <label for="key-name">Key name</label>
+              <input id="key-name" maxlength="80" placeholder="Devin MCP, Claude Desktop, Cursor…" required>
+              <button class="button light" type="submit">Create API key</button>
+            </form>
+            <div id="created-key-panel" class="created-key" hidden>
+              <span>New key — copy it now</span>
+              <code id="created-key-value"></code>
+              <button id="copy-created-key" class="button outline small" type="button">Copy key</button>
+            </div>
+          </article>
+          <article class="panel wide-panel">
+            <div class="panel-heading"><span>Your keys</span><button id="refresh-keys" class="text-button" type="button">Refresh</button></div>
+            <div class="table-wrap compact-table">
+              <table>
+                <thead><tr><th>Name</th><th>Prefix</th><th>Created</th><th>Last used</th><th>Status</th><th></th></tr></thead>
+                <tbody id="keys-table"><tr><td colspan="6">Loading…</td></tr></tbody>
+              </table>
+            </div>
           </article>
         </div>
       </section>
 
       <section id="library" class="console-section">
         <div class="section-row">
-          <div><div class="eyebrow">Library</div><h2>Approved references</h2></div>
+          <div><p class="kicker">Library</p><h2>Approved references</h2></div>
           <span id="library-count" class="muted-pill">—</span>
         </div>
         <div id="reference-grid" class="reference-grid"></div>
       </section>
 
       <section id="setup" class="console-section">
-        <div class="section-row"><div><div class="eyebrow">Setup</div><h2>Connect an agent</h2></div></div>
+        <div class="section-row"><div><p class="kicker">Setup</p><h2>Connect an agent</h2></div></div>
         <div class="setup-grid">
           <article class="panel">
             <h3>Streamable HTTP MCP</h3>
             <p>Use the authenticated endpoint directly in any MCP-capable client.</p>
-            <div class="copy-line"><code id="mcp-url">https://design.ossidev.dk/mcp</code><button class="text-button copy" data-copy="https://design.ossidev.dk/mcp">Copy</button></div>
+            <div class="copy-line"><code>https://design.ossidev.dk/mcp</code><button class="text-button copy" data-copy="https://design.ossidev.dk/mcp" type="button">Copy</button></div>
           </article>
           <article class="panel">
             <h3>Client configuration</h3>
@@ -117,14 +160,14 @@
 
       <section id="requests" class="console-section">
         <div class="section-row">
-          <div><div class="eyebrow">Observability</div><h2>Recent requests</h2></div>
-          <button id="refresh-requests" class="button secondary small">Refresh requests</button>
+          <div><p class="kicker">Observability</p><h2>Recent requests</h2></div>
+          <button id="refresh-requests" class="button outline small" type="button">Refresh requests</button>
         </div>
         <div class="request-stats" id="request-stats"></div>
-        <div class="table-panel">
+        <div class="table-wrap">
           <table>
-            <thead><tr><th>Time</th><th>Client</th><th>Method</th><th>Path</th><th>Status</th><th>Latency</th></tr></thead>
-            <tbody id="requests-table"><tr><td colspan="6">Loading…</td></tr></tbody>
+            <thead><tr><th>Time</th><th>Actor</th><th>Client</th><th>Method</th><th>Path</th><th>Status</th><th>Latency</th></tr></thead>
+            <tbody id="requests-table"><tr><td colspan="7">Loading…</td></tr></tbody>
           </table>
         </div>
       </section>
@@ -132,7 +175,7 @@
   </div>
 
   <dialog id="reference-modal" class="reference-modal">
-    <button id="close-modal" class="modal-close" aria-label="Close">×</button>
+    <button id="close-modal" class="modal-close" aria-label="Close" type="button">×</button>
     <div id="modal-content"></div>
   </dialog>
 

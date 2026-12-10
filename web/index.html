@@ -3,131 +3,134 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Open Design — Taste is a system</title>
-  <meta name="description" content="A private design-intelligence MCP for AI agents: curated references, patterns, palettes, typography and anti-slop design constraints.">
+  <title>Open Design — Design intelligence for agents</title>
+  <meta name="description" content="A private design-intelligence MCP with curated references, patterns, palettes, typography and concrete anti-slop constraints.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="landing-body">
-  <div class="site-noise"></div>
-  <header class="landing-nav">
+  <header class="topbar">
     <a class="brand" href="/" aria-label="Open Design home">
-      <span class="brand-mark"><span></span></span>
+      <span class="brand-glyph"></span>
       <span>Open Design</span>
     </a>
-    <nav>
+    <nav class="topnav" aria-label="Primary">
       <a href="#library">Library</a>
       <a href="#method">Method</a>
       <a href="#mcp">MCP</a>
     </nav>
-    <a class="nav-cta" href="/app">Open console</a>
+    <a class="button small dark" href="/app">Console</a>
   </header>
 
   <main>
-    <section class="hero-shell">
+    <section class="hero section-pad">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="pulse-dot"></span> Private design intelligence for AI agents</div>
-        <h1>Taste is a system.<br><span>Not a prompt.</span></h1>
-        <p class="hero-subtitle">Open Design gives coding and design agents a curated library of premium SaaS references, exact color and typography signals, reusable patterns and concrete “why it works” analysis — so output stops looking like generic AI slop.</p>
+        <p class="kicker">Private design infrastructure</p>
+        <h1>Better taste,<br>made operational.</h1>
+        <p class="lede">Open Design gives AI agents a curated library of exceptional product design: references, extracted palettes, typography signals, reusable patterns and explicit constraints — so “premium” becomes executable instead of decorative.</p>
         <div class="hero-actions">
-          <a class="button primary" href="/app">Open console</a>
-          <a class="button secondary" href="#mcp">View MCP setup</a>
-        </div>
-        <div class="proof-row" aria-label="Reference sources represented in the first batch">
-          <span>Linear</span><span>Vercel</span><span>Stripe</span><span>Attio</span><span>Raycast</span><span>Mercury</span>
+          <a class="button light" href="/app">Open console</a>
+          <a class="button outline" href="#mcp">MCP setup</a>
         </div>
       </div>
 
-      <div class="hero-visual" aria-label="Open Design product preview">
-        <div class="visual-orbit one"></div>
-        <div class="visual-orbit two"></div>
-        <div class="brief-card main-card">
-          <div class="window-bar"><span></span><span></span><span></span><em>design brief / fintech</em></div>
-          <div class="brief-content">
-            <div class="brief-label">Direction</div>
-            <h3>Quiet fintech luxury</h3>
-            <p>Use restrained contrast, wide spacing and literal product proof. Avoid generic gradients, stock illustrations and decorative glassmorphism.</p>
-            <div class="token-grid">
-              <div><b>Hierarchy</b><span>single promise → proof → action</span></div>
-              <div><b>Type</b><span>large editorial display / calm body</span></div>
-              <div><b>Motion</b><span>small spatial reveals only</span></div>
+      <div class="hero-artifact" aria-label="Open Design output preview">
+        <div class="artifact-head">
+          <span class="artifact-status"></span>
+          <span>design brief / fintech</span>
+          <b>94</b>
+        </div>
+        <div class="artifact-body">
+          <div class="artifact-row large">
+            <span>Direction</span>
+            <strong>Quiet fintech luxury</strong>
+          </div>
+          <div class="artifact-rule"></div>
+          <div class="artifact-columns">
+            <div>
+              <span>References</span>
+              <strong>Mercury · Linear · Attio</strong>
+            </div>
+            <div>
+              <span>Constraint</span>
+              <strong>No decorative gradients</strong>
             </div>
           </div>
-        </div>
-        <div class="palette-card floating-card">
-          <div class="swatch" style="--c:#5e6ad2"></div>
-          <div class="swatch" style="--c:#08090b"></div>
-          <div class="swatch" style="--c:#5266eb"></div>
-          <div class="swatch" style="--c:#e7f619"></div>
-          <div class="swatch" style="--c:#fcfcfc"></div>
-          <span>20 extracted palettes</span>
-        </div>
-        <div class="reference-card floating-card">
-          <div class="reference-score">94</div>
-          <div><b>Linear</b><span>dense but calm dashboard</span></div>
+          <div class="artifact-palette" aria-label="Extracted palette">
+            <i style="--c:#f4f1ea"></i><i style="--c:#171715"></i><i style="--c:#ff6b35"></i><i style="--c:#6f6c64"></i><i style="--c:#315efb"></i>
+          </div>
+          <div class="artifact-note">
+            <span>Why it works</span>
+            <p>Restrained contrast, literal product proof, wide spacing and one clear promise before feature detail.</p>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="stats-strip" id="library">
-      <div class="stat-card"><strong data-stat="approved_references">20</strong><span>approved references</span></div>
-      <div class="stat-card"><strong data-stat="assets">40</strong><span>internal visual assets</span></div>
-      <div class="stat-card"><strong data-stat="palettes">20</strong><span>extracted palettes</span></div>
-      <div class="stat-card"><strong data-stat="typography_sets">20</strong><span>typography records</span></div>
+    <section class="proof-strip" id="library">
+      <div><strong data-stat="approved_references">20</strong><span>approved references</span></div>
+      <div><strong data-stat="assets">40</strong><span>visual assets</span></div>
+      <div><strong data-stat="palettes">20</strong><span>color palettes</span></div>
+      <div><strong data-stat="typography_sets">20</strong><span>typography records</span></div>
     </section>
 
-    <section class="method-section" id="method">
-      <div class="section-heading">
-        <div class="eyebrow">Method</div>
-        <h2>Not another inspiration dump.</h2>
-        <p>Open Design is built around curation, structured judgment and concrete implementation constraints — not volume for volume’s sake.</p>
+    <section class="section-pad split-section" id="method">
+      <div class="section-index">01</div>
+      <div class="section-copy">
+        <p class="kicker">Method</p>
+        <h2>Curation before generation.</h2>
       </div>
-      <div class="comparison-grid">
-        <article class="compare-card bad">
-          <span class="card-kicker">Generic AI output</span>
-          <h3>“Make it modern and premium.”</h3>
+      <div class="section-content two-col">
+        <article class="text-card muted-card">
+          <span class="card-number">Bad input</span>
+          <h3>“Make it modern.”</h3>
+          <p>That instruction produces the same visual clichés because it carries no taste, context or constraints.</p>
           <ul>
-            <li>Purple gradients and floating blobs</li>
-            <li>Meaningless bento grids</li>
-            <li>Weak hierarchy hidden by decoration</li>
-            <li>No rationale, no constraints, no taste</li>
+            <li>generic gradients</li>
+            <li>ornamental bento grids</li>
+            <li>hollow glass panels</li>
+            <li>no hierarchy rationale</li>
           </ul>
         </article>
-        <article class="compare-card good">
-          <span class="card-kicker">Open Design output</span>
-          <h3>Direction agents can execute.</h3>
+        <article class="text-card strong-card">
+          <span class="card-number">Open Design input</span>
+          <h3>Direction with evidence.</h3>
+          <p>Agents receive concrete references, extracted tokens, provenance and rules they can implement directly.</p>
           <ul>
-            <li>Curated references with quality scores</li>
-            <li>Extracted palettes and typography signals</li>
-            <li>Section-by-section “why it works” analysis</li>
-            <li>Explicit do/don’t rules and reusable patterns</li>
+            <li>quality-scored references</li>
+            <li>section-by-section analysis</li>
+            <li>palettes and typography signals</li>
+            <li>explicit do / don’t rules</li>
           </ul>
         </article>
       </div>
     </section>
 
-    <section class="agents-section">
-      <div class="section-heading narrow">
-        <div class="eyebrow">Design intelligence</div>
-        <h2>What agents receive.</h2>
+    <section class="section-pad split-section">
+      <div class="section-index">02</div>
+      <div class="section-copy">
+        <p class="kicker">Library</p>
+        <h2>High-signal references, not an inspiration dump.</h2>
       </div>
-      <div class="feature-grid">
-        <article><span>01</span><h3>Reference intelligence</h3><p>High-quality SaaS websites with screenshots, attribution, product context and curated analysis.</p></article>
-        <article><span>02</span><h3>Tokens with provenance</h3><p>Color palettes and font pairings extracted from strong references, with usage notes instead of blind copying.</p></article>
-        <article><span>03</span><h3>Reusable patterns</h3><p>Hero hierarchy, dashboard density, pricing decisions, typography contrast and restrained motion.</p></article>
-        <article><span>04</span><h3>Anti-slop constraints</h3><p>Concrete exclusions and quality bars that prevent default AI visual clichés before they appear.</p></article>
+      <div class="reference-list">
+        <div><span>Linear</span><b>94</b><em>Dense but calm dashboard</em></div>
+        <div><span>Mercury</span><b>88</b><em>Editorial typography contrast</em></div>
+        <div><span>Attio</span><b>91</b><em>Single-promise hero hierarchy</em></div>
+        <div><span>Stripe</span><b>93</b><em>Decision-oriented pricing table</em></div>
+        <div><span>Raycast</span><b>90</b><em>Restrained spatial motion</em></div>
       </div>
     </section>
 
-    <section class="mcp-section" id="mcp">
-      <div class="mcp-copy">
-        <div class="eyebrow">MCP endpoint</div>
+    <section class="section-pad split-section" id="mcp">
+      <div class="section-index">03</div>
+      <div class="section-copy">
+        <p class="kicker">MCP</p>
         <h2>Built for agent workflows.</h2>
-        <p>Connect Claude, Devin, Cursor or any MCP-capable client to the private endpoint. Agents can search references, build design briefs, recommend palettes, inspect patterns and ingest new candidates.</p>
-        <a class="button primary" href="/app">Configure access</a>
+        <p class="section-text">Connect Claude, Devin, Cursor or any MCP-capable client. The endpoint exposes search, design briefs, palettes, patterns, motion guidance and curated ingestion.</p>
+        <a class="button light" href="/app">Create an API key</a>
       </div>
-      <div class="code-panel">
-        <div class="window-bar"><span></span><span></span><span></span><em>mcp client config</em></div>
+      <div class="code-block">
+        <div class="code-head"><span>mcp client config</span></div>
         <pre><code>{
   "mcpServers": {
     "open-design": {
@@ -142,8 +145,8 @@
     </section>
   </main>
 
-  <footer class="landing-footer">
-    <div class="brand"><span class="brand-mark"><span></span></span><span>Open Design</span></div>
+  <footer class="footer">
+    <div class="brand"><span class="brand-glyph"></span><span>Open Design</span></div>
     <p>Private curated design infrastructure. Internal-first, rights-aware, quality over volume.</p>
     <a href="/app">Console</a>
   </footer>

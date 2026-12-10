@@ -2,12 +2,107 @@
 
 Private curated design-intelligence library and MCP server for high-quality AI design guidance.
 
-Open Design is intended to help AI coding and design agents avoid generic, low-taste output by grounding them in carefully curated references, concrete design constraints, reusable patterns, and critical feedback.
+Open Design helps AI coding and design agents avoid generic, low-taste output by grounding them in curated references, concrete design constraints, reusable patterns, and critical feedback.
 
 ## Documentation
 
 - [Product & Technical Specification v0.1](docs/product-technical-spec-v0.1.md)
 
+## MVP scaffold
+
+Included in this repository:
+
+- TypeScript/Fastify API
+- Streamable HTTP MCP endpoint at `POST /mcp`
+- Postgres schema and migration runner
+- Manual reference ingestion and approval flow
+- Seeded source catalogs and initial design-pattern taxonomy
+- Docker Compose deployment for the trader server
+
+MCP tools currently implemented:
+
+- `search_references`
+- `get_design_brief`
+- `recommend_palette`
+- `recommend_motion`
+- `get_patterns`
+- `ingest_reference`
+- `approve_reference`
+
+## Run with Docker Compose
+
+Set an API key first:
+
+```bash
+export OPEN_DESIGN_API_KEY='generate-a-long-random-key'
+docker compose up --build -d
+```
+
+Then:
+
+```bash
+curl http://localhost:8787/health
+curl -H "Authorization: Bearer $OPEN_DESIGN_API_KEY" http://localhost:8787/api/patterns
+```
+
+The Postgres container is exposed on host port `5435` for local inspection. The API/MCP server is exposed on `8787`.
+
+## Local development
+
+```bash
+npm install
+cp .env.example .env
+npm run migrate
+npm run seed
+npm run dev
+```
+
+Useful checks:
+
+```bash
+npm run typecheck
+npm run build
+```
+
+## Ingestion example
+
+```bash
+curl -X POST http://localhost:8787/api/references \
+  -H "Authorization: Bearer $OPEN_DESIGN_API_KEY" \
+  -H 'content-type: application/json' \
+  --data '{
+    "title": "Example editorial SaaS page",
+    "source_url": "https://example.com/editorial",
+    "reference_type": "website",
+    "product_type": "saas",
+    "description": "Editorial landing page with strong hierarchy",
+    "tags": [{"name":"editorial","kind":"style"}]
+  }'
+```
+
+New references are created as `candidate` by default and only become trusted after approval:
+
+```bash
+curl -X POST http://localhost:8787/api/references/<id>/approve \
+  -H "Authorization: Bearer $OPEN_DESIGN_API_KEY" \
+  -H 'content-type: application/json' \
+  --data '{"quality_score":86,"why_it_works":"Strong hierarchy and restrained typography."}'
+```
+
+## MCP client configuration
+
+Use the streamable HTTP endpoint:
+
+```text
+http://<trader-server-host>:8787/mcp
+```
+
+If `OPEN_DESIGN_API_KEY` is configured, clients must send:
+
+```text
+Authorization: Bearer <key>
+```
+
 ## Status
 
-Early planning phase. The first implementation target is a narrow vertical slice: TypeScript MCP server, Postgres schema, manual ingestion, initial seed references, and the core `search_references` / `get_design_brief` tools.
+Early MVP scaffold. The next product step is curating the first 20–50 approved references with screenshots, quality rubric scores, palettes, typography notes and concrete `why_it_works` analysis.

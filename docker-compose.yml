@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: open_design
+      POSTGRES_USER: open_design
+      POSTGRES_PASSWORD: open_design_dev_password
+    ports:
+      - "5435:5432"
+    volumes:
+      - open_design_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U open_design -d open_design"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  open-design:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://open_design:open_design_dev_password@postgres:5432/open_design
+      OPEN_DESIGN_API_KEY: ${OPEN_DESIGN_API_KEY:?set OPEN_DESIGN_API_KEY}
+      HOST: 0.0.0.0
+      PORT: 8787
+      ASSET_DIR: /app/assets
+    ports:
+      - "8787:8787"
+    volumes:
+      - open_design_assets:/app/assets
+
+volumes:
+  open_design_postgres:
+  open_design_assets:

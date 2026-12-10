@@ -124,6 +124,17 @@ Authorization: Bearer <key>
 
 The API key is stored only in `~/opendesign/.env` on the trader server. On the server itself the service is still bound to localhost and is exposed externally through the Caddy block documented in `deploy/caddy/design.ossidev.dk.caddy`.
 
+## First curated batch
+
+The first-batch curation source list lives in `data/first-batch-sources.json`. The extraction script uses the public detail pages on BestSaaSWebDesigns as an analysis source, downloads internal-use AVIF reference crops, and produces `data/first-batch.generated.json` locally. Generated analysis/assets are intentionally gitignored because Open Design is private/internal-first and should not redistribute third-party material as repository content.
+
+```bash
+npm run curate:first-batch
+OPEN_DESIGN_API_KEY='<server-key>' npm run import:first-batch
+```
+
+Asset uploads are stored in the Docker volume and exposed to authorized clients through `/api/assets/:id/file`. Reference search results include asset URLs, palettes, typography records, tags, rubric scores and concrete `why_it_works` analysis.
+
 ## Status
 
-Early MVP scaffold. The next product step is curating the first 20–50 approved references with screenshots, quality rubric scores, palettes, typography notes and concrete `why_it_works` analysis.
+Working MVP with the first 20-reference curation/import pipeline. The library is still small; quality and usefulness should improve through deliberate expansion rather than bulk scraping.

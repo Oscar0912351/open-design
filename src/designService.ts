@@ -158,7 +158,31 @@ export async function searchReferences(filters: {
         SELECT jsonb_agg(jsonb_build_object('name', p.name, 'category', p.category, 'description', p.description) ORDER BY p.quality_score DESC NULLS LAST)
         FROM reference_patterns rp JOIN patterns p ON p.id = rp.pattern_id
         WHERE rp.reference_id = r.id
-      ), '[]'::jsonb) AS patterns
+      ), '[]'::jsonb) AS patterns,
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object(
+          'id', a.id,
+          'asset_type', a.asset_type,
+          'mime_type', a.mime_type,
+          'width', a.width,
+          'height', a.height,
+          'duration_ms', a.duration_ms,
+          'license_status', a.license_status,
+          'url', '/api/assets/' || a.id || '/file'
+        ) ORDER BY a.created_at)
+        FROM assets a
+        WHERE a.reference_id = r.id
+      ), '[]'::jsonb) AS assets,
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object('id', cp.id, 'name', cp.name, 'colors', cp.colors, 'mood', cp.mood, 'usage_notes', cp.usage_notes, 'quality_score', cp.quality_score) ORDER BY cp.created_at)
+        FROM color_palettes cp
+        WHERE cp.reference_id = r.id
+      ), '[]'::jsonb) AS color_palettes,
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object('id', ts.id, 'display_font', ts.display_font, 'body_font', ts.body_font, 'mono_font', ts.mono_font, 'type_scale', ts.type_scale, 'usage_notes', ts.usage_notes, 'quality_score', ts.quality_score) ORDER BY ts.created_at)
+        FROM typography_sets ts
+        WHERE ts.reference_id = r.id
+      ), '[]'::jsonb) AS typography_sets
     FROM refs_references r
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY r.quality_score DESC NULLS LAST, r.updated_at DESC
@@ -179,6 +203,61 @@ export async function approveReference(input: { id: string; quality_score: numbe
      WHERE id = $1
      RETURNING *`,
     [input.id, input.quality_score, input.why_it_works ?? null, input.rubric_scores ? JSON.stringify(input.rubric_scores) : null]
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function createPalette(input: {
+  reference_id?: string;
+  name: string;
+  colors: unknown[];
+  mood?: string;
+  usage_notes?: string;
+  quality_score?: number;
+}) {
+  const result = await query(
+    `INSERT INTO color_palettes (reference_id, name, colors, mood, usage_notes, quality_score)
+     VALUES ($1,$2,$3::jsonb,$4,$5,$6)
+     RETURNING *`,
+    [input.reference_id ?? null, input.name, JSON.stringify(input.colors), input.mood ?? null, input.usage_notes ?? null, input.quality_score ?? null]
+  );
+  return result.rows[0];
+}
+
+export async function createTypographySet(input: {
+  reference_id?: string;
+  display_font?: string;
+  body_font?: string;
+  mono_font?: string;
+  type_scale?: Record<string, unknown>;
+  usage_notes?: string;
+  quality_score?: number;
+}) {
+  const result = await query(
+    `INSERT INTO typography_sets (reference_id, display_font, body_font, mono_font, type_scale, usage_notes, quality_score)
+     VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7)
+     RETURNING *`,
+    [
+      input.reference_id ?? null,
+      input.display_font ?? null,
+      input.body_font ?? null,
+      input.mono_font ?? null,
+      JSON.stringify(input.type_scale ?? {}),
+      input.usage_notes ?? null,
+      input.quality_score ?? null
+    ]
+  );
+  return result.rows[0];
+}
+
+export async function linkPatternToReference(input: { reference_id: string; pattern_name?: string; pattern_id?: string }) {
+  const result = await query(
+    `INSERT INTO reference_patterns (reference_id, pattern_id)
+     SELECT $1, p.id FROM patterns p
+     WHERE ($2::uuid IS NOT NULL AND p.id = $2::uuid) OR ($3::text IS NOT NULL AND p.name = $3::text)
+     ON CONFLICT DO NOTHING
+     RETURNING pattern_id`,
+    [input.reference_id, input.pattern_id ?? null, input.pattern_name ?? null]
   );
   return result.rows[0] ?? null;
 }

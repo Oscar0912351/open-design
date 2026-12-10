@@ -5,5 +5,7 @@ dist/
 !.env.example
 assets/
 !.gitkeep
+data/first-batch.generated.json
+data/first-batch-assets/
 *.log
 .DS_Store

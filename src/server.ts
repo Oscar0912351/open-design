@@ -1,6 +1,6 @@
-import Fastify from 'fastify';
+import Fastify, { type FastifyReply } from 'fastify';
 import { createReadStream } from 'node:fs';
-import { mkdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -21,14 +21,58 @@ import {
 import { createMcpServer } from './mcp.js';
 
 const app = Fastify({ logger: true, bodyLimit: 20 * 1024 * 1024 });
+const webDir = path.resolve(process.cwd(), 'web');
+const publicPaths = new Set(['/health', '/', '/app', '/app/', '/styles.css', '/landing.js', '/app.js', '/favicon.svg']);
 
 app.addHook('onRequest', async (request, reply) => {
-  if (request.url === '/health') return;
+  const pathname = request.url.split('?')[0];
+  if (publicPaths.has(pathname) || pathname.startsWith('/api/public-')) return;
   if (!config.apiKey) return;
   if (request.headers.authorization !== `Bearer ${config.apiKey}`) {
     await reply.code(401).send({ error: 'unauthorized' });
   }
 });
+
+app.addHook('onResponse', async (request, reply) => {
+  const pathname = request.url.split('?')[0];
+  if (!pathname.startsWith('/api') && pathname !== '/mcp') return;
+  if (pathname.startsWith('/api/public-')) return;
+  try {
+    await query(
+      `INSERT INTO api_requests (method, path, status_code, duration_ms, user_agent, client_kind)
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [
+        request.method,
+        pathname,
+        reply.statusCode,
+        Math.round((request as typeof request & { elapsedTime?: number }).elapsedTime ?? 0),
+        String(request.headers['user-agent'] ?? '').slice(0, 240) || null,
+        pathname === '/mcp' ? 'mcp' : 'api'
+      ]
+    );
+  } catch (error) {
+    request.log.warn(error, 'failed to record api request');
+  }
+});
+
+async function sendWebFile(reply: FastifyReply, filename: string, contentType: string) {
+  try {
+    const file = await readFile(path.join(webDir, filename));
+    reply.header('content-type', contentType);
+    reply.header('cache-control', filename.endsWith('.html') ? 'no-cache' : 'public, max-age=300');
+    return reply.send(file);
+  } catch {
+    return reply.code(404).send({ error: 'not_found' });
+  }
+}
+
+app.get('/', async (_request, reply) => sendWebFile(reply, 'index.html', 'text/html; charset=utf-8'));
+app.get('/app', async (_request, reply) => sendWebFile(reply, 'app.html', 'text/html; charset=utf-8'));
+app.get('/app/', async (_request, reply) => sendWebFile(reply, 'app.html', 'text/html; charset=utf-8'));
+app.get('/styles.css', async (_request, reply) => sendWebFile(reply, 'styles.css', 'text/css; charset=utf-8'));
+app.get('/landing.js', async (_request, reply) => sendWebFile(reply, 'landing.js', 'text/javascript; charset=utf-8'));
+app.get('/app.js', async (_request, reply) => sendWebFile(reply, 'app.js', 'text/javascript; charset=utf-8'));
+app.get('/favicon.svg', async (_request, reply) => sendWebFile(reply, 'favicon.svg', 'image/svg+xml'));
 
 app.get('/health', async () => {
   try {
@@ -37,6 +81,78 @@ app.get('/health', async () => {
   } catch {
     return { ok: true, database: 'unavailable' };
   }
+});
+
+app.get('/api/public-stats', async () => {
+  const result = await query<{
+    approved_references: string;
+    assets: string;
+    palettes: string;
+    typography_sets: string;
+    patterns: string;
+    average_quality: string | null;
+  }>(
+    `SELECT
+      (SELECT count(*) FROM refs_references WHERE quality_status = 'approved') AS approved_references,
+      (SELECT count(*) FROM assets) AS assets,
+      (SELECT count(*) FROM color_palettes) AS palettes,
+      (SELECT count(*) FROM typography_sets) AS typography_sets,
+      (SELECT count(*) FROM patterns) AS patterns,
+      (SELECT round(avg(quality_score)::numeric, 1)::text FROM refs_references WHERE quality_status = 'approved') AS average_quality`
+  );
+  const row = result.rows[0];
+  return {
+    approved_references: Number(row.approved_references),
+    assets: Number(row.assets),
+    palettes: Number(row.palettes),
+    typography_sets: Number(row.typography_sets),
+    patterns: Number(row.patterns),
+    average_quality: row.average_quality === null ? null : Number(row.average_quality)
+  };
+});
+
+app.get('/api/stats', async () => {
+  const publicStats = await query<{ count: string }>(
+    `SELECT count(*) FROM api_requests WHERE created_at > now() - interval '24 hours'`
+  );
+  const clientStats = await query<{ client_kind: string; count: string }>(
+    `SELECT client_kind, count(*) FROM api_requests WHERE created_at > now() - interval '24 hours' GROUP BY client_kind`
+  );
+  const latency = await query<{ avg_ms: string | null; p95_ms: string | null }>(
+    `SELECT round(avg(duration_ms)::numeric, 1)::text AS avg_ms,
+            round(percentile_cont(0.95) within group (order by duration_ms)::numeric, 1)::text AS p95_ms
+     FROM api_requests
+     WHERE created_at > now() - interval '24 hours'`
+  );
+  return {
+    requests_24h: Number(publicStats.rows[0]?.count ?? 0),
+    clients_24h: Object.fromEntries(clientStats.rows.map((row) => [row.client_kind, Number(row.count)])),
+    avg_ms_24h: latency.rows[0]?.avg_ms === null ? null : Number(latency.rows[0]?.avg_ms),
+    p95_ms_24h: latency.rows[0]?.p95_ms === null ? null : Number(latency.rows[0]?.p95_ms)
+  };
+});
+
+app.get('/api/requests', async (request) => {
+  const q = request.query as Record<string, string | undefined>;
+  const limit = Math.min(Math.max(Number(q.limit ?? 50), 1), 200);
+  const result = await query(
+    `SELECT id, created_at, method, path, status_code, duration_ms, user_agent, client_kind
+     FROM api_requests
+     ORDER BY created_at DESC
+     LIMIT $1`,
+    [limit]
+  );
+  return result.rows;
+});
+
+app.get('/api/console-credentials', async (_request, reply) => {
+  if (!config.apiKey) return reply.code(503).send({ error: 'api_key_not_configured' });
+  return {
+    api_key: config.apiKey,
+    key_hint: `••••${config.apiKey.slice(-4)}`,
+    mcp_url: 'https://design.ossidev.dk/mcp',
+    api_url: 'https://design.ossidev.dk'
+  };
 });
 
 app.post('/api/references', async (request, reply) => {

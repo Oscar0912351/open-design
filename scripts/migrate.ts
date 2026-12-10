@@ -1,10 +1,19 @@
+import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { closeDb, pool } from '../src/db.js';
 
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const migrationsDir = path.join(root, 'db', 'migrations');
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const migrationDirCandidates = [
+  path.resolve(scriptDir, '../db/migrations'),
+  path.resolve(scriptDir, '../../db/migrations')
+];
+const foundMigrationsDir = migrationDirCandidates.find((candidate) => existsSync(candidate));
+if (!foundMigrationsDir) {
+  throw new Error(`Could not find db/migrations; checked ${migrationDirCandidates.join(', ')}`);
+}
+const migrationsDir: string = foundMigrationsDir;
 
 async function migrate() {
   const files = (await readdir(migrationsDir)).filter((file) => file.endsWith('.sql')).sort();

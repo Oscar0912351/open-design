@@ -22,16 +22,13 @@ import { createMcpServer } from './mcp.js';
 import { authenticateBearerToken, principalActor, type Principal } from './auth.js';
 
 const app = Fastify({ logger: true, bodyLimit: 20 * 1024 * 1024 });
-const webDir = path.resolve(process.cwd(), 'web');
+const webDistDir = path.resolve(process.cwd(), 'web', 'dist');
 const publicPaths = new Set([
   '/health',
   '/',
   '/app',
   '/app/',
   '/oauth-callback',
-  '/styles.css',
-  '/landing.js',
-  '/app.js',
   '/favicon.svg',
   '/api/auth/config',
   '/api/auth/ossi/exchange',
@@ -41,7 +38,7 @@ const publicPaths = new Set([
 
 app.addHook('onRequest', async (request, reply) => {
   const pathname = request.url.split('?')[0];
-  if (publicPaths.has(pathname) || pathname.startsWith('/api/public-')) return;
+  if (publicPaths.has(pathname) || pathname.startsWith('/api/public-') || pathname.startsWith('/assets/')) return;
   const match = /^Bearer\s+(.+)$/.exec(String(request.headers.authorization ?? ''));
   const principal = match ? await authenticateBearerToken(match[1]) : null;
   if (!principal) {
@@ -75,25 +72,63 @@ app.addHook('onResponse', async (request, reply) => {
   }
 });
 
-async function sendWebFile(reply: FastifyReply, filename: string, contentType: string) {
+const webMimeTypes: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8'
+};
+
+async function sendWebDistFile(reply: FastifyReply, relativePath: string) {
+  const resolved = path.resolve(webDistDir, relativePath);
+  if (resolved !== webDistDir && !resolved.startsWith(webDistDir + path.sep)) {
+    return reply.code(404).send({ error: 'not_found' });
+  }
   try {
-    const file = await readFile(path.join(webDir, filename));
+    const fileStat = await stat(resolved);
+    if (!fileStat.isFile()) return reply.code(404).send({ error: 'not_found' });
+    const contentType = webMimeTypes[path.extname(resolved).toLowerCase()] ?? 'application/octet-stream';
     reply.header('content-type', contentType);
-    reply.header('cache-control', filename.endsWith('.html') ? 'no-cache' : 'public, max-age=300');
+    reply.header('content-length', fileStat.size);
+    reply.header(
+      'cache-control',
+      relativePath.startsWith(`assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'public, max-age=300'
+    );
+    return reply.send(createReadStream(resolved));
+  } catch {
+    return reply.code(404).send({ error: 'not_found' });
+  }
+}
+
+async function sendWebIndex(reply: FastifyReply) {
+  try {
+    const file = await readFile(path.join(webDistDir, 'index.html'));
+    reply.header('content-type', 'text/html; charset=utf-8');
+    reply.header('cache-control', 'no-cache');
     return reply.send(file);
   } catch {
     return reply.code(404).send({ error: 'not_found' });
   }
 }
 
-app.get('/', async (_request, reply) => sendWebFile(reply, 'index.html', 'text/html; charset=utf-8'));
-app.get('/app', async (_request, reply) => sendWebFile(reply, 'app.html', 'text/html; charset=utf-8'));
-app.get('/app/', async (_request, reply) => sendWebFile(reply, 'app.html', 'text/html; charset=utf-8'));
-app.get('/oauth-callback', async (_request, reply) => sendWebFile(reply, 'app.html', 'text/html; charset=utf-8'));
-app.get('/styles.css', async (_request, reply) => sendWebFile(reply, 'styles.css', 'text/css; charset=utf-8'));
-app.get('/landing.js', async (_request, reply) => sendWebFile(reply, 'landing.js', 'text/javascript; charset=utf-8'));
-app.get('/app.js', async (_request, reply) => sendWebFile(reply, 'app.js', 'text/javascript; charset=utf-8'));
-app.get('/favicon.svg', async (_request, reply) => sendWebFile(reply, 'favicon.svg', 'image/svg+xml'));
+for (const spaPath of ['/', '/app', '/app/', '/oauth-callback']) {
+  app.get(spaPath, async (_request, reply) => sendWebIndex(reply));
+}
+app.get('/favicon.svg', async (_request, reply) => sendWebDistFile(reply, 'favicon.svg'));
+app.get('/assets/*', async (request, reply) => {
+  const assetPath = (request.params as { '*': string })['*'];
+  return sendWebDistFile(reply, path.join('assets', assetPath));
+});
 
 app.get('/health', async () => {
   try {
@@ -130,6 +165,83 @@ app.get('/api/public-stats', async () => {
     patterns: Number(row.patterns),
     average_quality: row.average_quality === null ? null : Number(row.average_quality)
   };
+});
+
+const PUBLIC_ASSET_LICENSES = ['licensed', 'public-domain', 'permission-granted'];
+
+type PublicReferenceRow = {
+  id: string;
+  title: string;
+  source_url: string;
+  source_name: string | null;
+  license_status: string;
+  reference_type: string;
+  product_type: string | null;
+  description: string | null;
+  why_it_works: string | null;
+  quality_score: number | null;
+  tags: Array<{ name: string; kind: string }>;
+  patterns: Array<{ name: string; category: string }>;
+  assets: Array<{ id: string; asset_type: string; license_status: string }>;
+  color_palettes: Array<{ name: string; colors: unknown; mood: string | null; quality_score: number | null }>;
+  typography_sets: Array<{ display_font: string | null; body_font: string | null; mono_font: string | null }>;
+};
+
+app.get('/api/public-references', async (request, reply) => {
+  const q = request.query as Record<string, string | undefined>;
+  const limit = Number(q.limit ?? 6);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 12) {
+    return reply.code(400).send({ error: 'invalid_limit' });
+  }
+  const rows = (await searchReferences({ limit })) as unknown as PublicReferenceRow[];
+  return rows.map((row) => {
+    const asset = row.assets?.find((item) => item.asset_type === 'thumbnail')
+      ?? row.assets?.find((item) => item.asset_type === 'screenshot');
+    const imageAllowed = Boolean(asset)
+      && PUBLIC_ASSET_LICENSES.includes(asset!.license_status)
+      && PUBLIC_ASSET_LICENSES.includes(row.license_status);
+    return {
+      id: row.id,
+      title: row.title,
+      source_url: row.source_url,
+      source_name: row.source_name,
+      reference_type: row.reference_type,
+      product_type: row.product_type,
+      description: row.description,
+      why_it_works: row.why_it_works,
+      quality_score: row.quality_score,
+      tags: row.tags ?? [],
+      patterns: row.patterns ?? [],
+      palette: row.color_palettes?.[0] ?? null,
+      typography: row.typography_sets?.[0] ?? null,
+      image_url: imageAllowed ? `/api/public-assets/${asset!.id}/file` : null
+    };
+  });
+});
+
+app.get('/api/public-assets/:id/file', async (request, reply) => {
+  const params = z.object({ id: z.string().uuid() }).parse(request.params);
+  const result = await query<{ storage_path: string; mime_type: string }>(
+    `SELECT a.storage_path, a.mime_type
+     FROM assets a
+     JOIN refs_references r ON r.id = a.reference_id
+     WHERE a.id = $1
+       AND r.quality_status = 'approved'
+       AND a.license_status = ANY($2)
+       AND r.license_status = ANY($2)`,
+    [params.id, PUBLIC_ASSET_LICENSES]
+  );
+  const asset = result.rows[0];
+  if (!asset) return reply.code(404).send({ error: 'asset_not_found' });
+  try {
+    const fileStat = await stat(asset.storage_path);
+    reply.header('content-type', asset.mime_type);
+    reply.header('content-length', fileStat.size);
+    reply.header('cache-control', 'public, max-age=86400, immutable');
+    return reply.send(createReadStream(asset.storage_path));
+  } catch {
+    return reply.code(404).send({ error: 'asset_file_missing' });
+  }
 });
 
 app.get('/api/stats', async () => {

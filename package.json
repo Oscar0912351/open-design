@@ -11,6 +11,8 @@
     "migrate": "tsx scripts/migrate.ts",
     "seed": "tsx scripts/seed.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck:web": "npm --prefix web run typecheck",
+    "build:web": "npm --prefix web run build",
     "curate:first-batch": "node scripts/extract-first-batch.mjs",
     "import:first-batch": "node scripts/import-first-batch.mjs"
   },

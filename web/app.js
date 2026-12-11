@@ -221,9 +221,10 @@ async function handleOAuthCallback() {
     return;
   }
   try {
+    const config = await rawJson('/api/auth/config');
     const data = await rawJson('/api/auth/ossi/exchange', {
       method: 'POST',
-      body: JSON.stringify({ code, code_verifier: pkce.verifier })
+      body: JSON.stringify({ code, code_verifier: pkce.verifier, client_id: config.central_client_id })
     });
     showLoginMessage('');
     await completeLogin(data);

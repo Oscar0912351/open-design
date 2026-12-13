@@ -1,0 +1,334 @@
+main.auth,
+main.console {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  display: grid;
+  gap: 6%;
+  max-width: 1180px;
+}
+main.auth {
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: 56px 0;
+}
+.auth > div:first-child {
+  max-width: 390px;
+  margin: auto;
+}
+.auth p,
+.console section > p {
+  margin: 16px 0 26px;
+}
+.auth .btn {
+  width: 100%;
+  margin-top: 12px;
+}
+.auth-art {
+  background:
+    linear-gradient(#10192e0a, #081f4277),
+    url(art/alpine.jpg) center/cover;
+  color: white;
+  display: flex;
+  align-items: end;
+  padding: 9%;
+  font:
+    italic 76px/0.95 "Instrument Serif",
+    serif;
+  letter-spacing: -0.025em;
+  min-height: 530px;
+  border-radius: 24px;
+}
+main.console {
+  grid-template-columns: 210px minmax(0, 1fr);
+  font-size: 14px;
+  align-items: start;
+  font-variant-numeric: tabular-nums;
+  padding-top: 44px;
+}
+.console aside {
+  display: grid;
+  gap: 26px;
+}
+.console aside a,
+.identity,
+.console aside button,
+.console section a:not(.btn),
+.quiet a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-weight: 550;
+}
+.console aside a,
+.console aside button {
+  padding: 13px 16px;
+  border-radius: 12px;
+  color: var(--muted);
+}
+.console aside a:hover,
+.console aside button:hover {
+  background: #efefee;
+  color: var(--ink);
+}
+.console aside a[aria-current] {
+  color: #1949cf;
+  background: #eaf0ff;
+}
+.identity {
+  padding-left: 12px;
+  overflow-wrap: anywhere;
+}
+.identity span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  background: var(--ink);
+  border-radius: 50%;
+  color: white;
+}
+.console section a:not(.btn) {
+  display: inline-flex;
+  gap: 4px;
+  color: var(--accent);
+}
+.console section a:not(.btn):hover {
+  text-decoration: underline;
+}
+.console section h1 {
+  font-size: 36px;
+}
+.console .usage,
+.first-key,
+.ledger,
+.quiet,
+.keyrow {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin: 20px 0;
+  padding: 24px;
+}
+.console .usage {
+  margin: 28px 0;
+  background: linear-gradient(165deg, #fff 60%, #f1f5ff);
+}
+.metrics,
+.week {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.metrics div {
+  font-size: 14px;
+  color: var(--muted);
+}
+.metrics b {
+  display: block;
+  font-size: 38px;
+  font-weight: 550;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  margin-top: 4px;
+}
+.week {
+  grid-template-columns: repeat(7, 1fr);
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0 31px,
+    #6975931a 31px 32px
+  );
+  margin: 30px 0 14px;
+  padding-top: 4px;
+}
+.week div {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: center;
+  gap: 5px;
+  height: 140px;
+  font-size: 12px;
+}
+.week span {
+  width: 56%;
+  min-height: 2px;
+  background: var(--accent);
+  border-radius: 6px 6px 0 0;
+}
+.week time {
+  color: var(--muted);
+}
+.console .first-key {
+  margin-bottom: 36px;
+  background: #edf2ff;
+  border: 0;
+}
+.first-key p,
+.quiet p {
+  margin: 6px 0;
+}
+.console .quiet {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 40px 12px;
+}
+.quiet > svg {
+  margin-bottom: 12px;
+  color: var(--muted);
+  width: 26px;
+  height: 26px;
+}
+.console .ledger {
+  overflow: auto;
+  padding: 0;
+}
+.ledger table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.ledger th,
+.ledger td {
+  padding: 15px 18px;
+  max-width: 230px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ledger th {
+  font-weight: 500;
+  color: var(--muted);
+  background: #f6f6f6;
+}
+.ledger td {
+  border-top: 1px solid var(--line);
+}
+.console select {
+  max-width: 100%;
+  text-transform: none;
+}
+.console .bad,
+.auth .bad {
+  color: #af3026;
+}
+.console .good {
+  color: #10704d;
+}
+.keyrow {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr auto;
+  gap: 16px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.keyrow small,
+.keyrow code {
+  display: block;
+  margin-top: 6px;
+}
+.keyform,
+.keyform form,
+.auth form {
+  display: grid;
+  gap: 18px;
+}
+.keyform label,
+.auth form label {
+  display: grid;
+  gap: 8px;
+}
+.keyform input,
+.auth input {
+  border: 1px solid #afb4bf;
+  padding: 14px;
+  border-radius: 10px;
+  min-width: 0;
+  width: 100%;
+}
+.keyform code {
+  background: #edf2ff;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  border-radius: 10px;
+}
+.console dialog {
+  max-width: 480px;
+}
+.console dialog p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  main.console,
+  main.auth {
+    grid-template-columns: 100%;
+    gap: 28px;
+    padding-top: 24px;
+  }
+  .auth-art {
+    display: none;
+  }
+  .console aside {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .console aside .links {
+    order: 3;
+    display: flex;
+    width: 100%;
+  }
+  .console aside a {
+    flex: 1;
+    justify-content: center;
+    padding: 11px 4px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .identity {
+    padding: 0;
+  }
+  .console section h1 {
+    font-size: 29px;
+  }
+  .console .usage,
+  .console .first-key,
+  .keyrow {
+    padding: 16px;
+  }
+  .console .first-key {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .week,
+  .metrics {
+    gap: 3px;
+  }
+  .week div {
+    font-size: 10px;
+  }
+  .metrics div {
+    font-size: 12px;
+  }
+  .metrics b {
+    font-size: 30px;
+  }
+  .keyrow {
+    grid-template-columns: 1fr;
+  }
+  .console .btn {
+    font-size: 13px;
+    padding: 0 12px;
+  }
+}
+@media (max-width: 430px) {
+  .links svg {
+    display: none;
+  }
+}

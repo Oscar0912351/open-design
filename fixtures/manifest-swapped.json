@@ -1,0 +1,508 @@
+{
+  "catalogVersion": "fixtures-v1-b",
+  "generatedAt": "2026-12-13T00:00:00.000Z",
+  "items": [
+    {
+      "id": "el-nav-01",
+      "revision": 1,
+      "kind": "navigation",
+      "title": "Workspace sidebar",
+      "viewport": "desktop",
+      "width": 260,
+      "height": 820,
+      "alt": "Vertical workspace sidebar with grouped links, active accent rail, and user footer",
+      "tags": [
+        "sidebar",
+        "vertical",
+        "workspace"
+      ],
+      "observation": "Two link groups separated by uppercase section labels with a left active rail.",
+      "observedAt": "2026-12-13",
+      "usage": "inspiration",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "contextRect": {
+        "x": 0,
+        "y": 0,
+        "width": 260,
+        "height": 820
+      },
+      "cropPath": "visual-swapped/el-nav-01.png",
+      "contextPath": "visual-swapped/context/el-nav-01-page.png"
+    },
+    {
+      "id": "el-nav-02",
+      "revision": 1,
+      "kind": "navigation",
+      "title": "Top header bar",
+      "viewport": "desktop",
+      "width": 1280,
+      "height": 72,
+      "alt": "Dark horizontal navigation bar with left brand, inline links, and right action button",
+      "tags": [
+        "header",
+        "dark",
+        "horizontal"
+      ],
+      "observation": "High-contrast dark header pairing quiet text links with a single petrol action.",
+      "observedAt": "2026-12-13",
+      "usage": "inspiration",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "contextRect": {
+        "x": 80,
+        "y": 0,
+        "width": 1280,
+        "height": 72
+      },
+      "cropPath": "visual-swapped/el-nav-02.png",
+      "contextPath": "visual-swapped/context/el-nav-02-page.png"
+    },
+    {
+      "id": "el-nav-03",
+      "revision": 1,
+      "kind": "navigation",
+      "title": "Mobile tab bar",
+      "viewport": "mobile",
+      "width": 390,
+      "height": 78,
+      "alt": "Four-tab mobile bottom bar with pill highlight on the active tab",
+      "tags": [
+        "mobile",
+        "tabs",
+        "bottom-bar"
+      ],
+      "observation": "Four evenly spaced destinations with a soft active pill around the icon.",
+      "observedAt": "2026-12-13",
+      "usage": "inspiration",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "contextRect": {
+        "x": 0,
+        "y": 766,
+        "width": 390,
+        "height": 78
+      },
+      "cropPath": "visual-swapped/el-nav-03.png",
+      "contextPath": "visual-swapped/context/el-nav-03-page.png"
+    },
+    {
+      "id": "el-nav-04",
+      "revision": 1,
+      "kind": "navigation",
+      "title": "Application bar variant A",
+      "viewport": "desktop",
+      "width": 1200,
+      "height": 84,
+      "alt": "Horizontal application navigation bar with brand mark, links, and primary button",
+      "tags": [
+        "navigation",
+        "header",
+        "topbar"
+      ],
+      "usage": "inspiration",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "contextRect": {
+        "x": 120,
+        "y": 0,
+        "width": 1200,
+        "height": 84
+      },
+      "cropPath": "visual-swapped/el-nav-04.png",
+      "contextPath": "visual-swapped/context/el-nav-04-page.png"
+    },
+    {
+      "id": "el-nav-05",
+      "revision": 1,
+      "kind": "navigation",
+      "title": "Application bar variant B",
+      "viewport": "desktop",
+      "width": 1200,
+      "height": 84,
+      "alt": "Horizontal application navigation bar with brand mark, links, and primary button",
+      "tags": [
+        "navigation",
+        "header",
+        "topbar"
+      ],
+      "usage": "inspiration",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "contextRect": {
+        "x": 120,
+        "y": 0,
+        "width": 1200,
+        "height": 84
+      },
+      "cropPath": "visual-swapped/el-nav-05.png",
+      "contextPath": "visual-swapped/context/el-nav-05-page.png"
+    },
+    {
+      "id": "el-nav-06",
+      "revision": 1,
+      "kind": "navigation",
+      "title": "Command palette header",
+      "viewport": "desktop",
+      "width": 1120,
+      "height": 76,
+      "alt": "Application header with centered search input showing keyboard shortcut badge",
+      "tags": [
+        "command",
+        "search",
+        "header"
+      ],
+      "observation": "Replaces traditional nav links with a single centered command trigger.",
+      "observedAt": "2026-12-13",
+      "usage": "inspiration",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "cropPath": "visual-swapped/el-nav-06.png"
+    },
+    {
+      "id": "el-nav-07",
+      "revision": 1,
+      "kind": "navigation",
+      "title": "Breadcrumb and view switcher",
+      "viewport": "desktop",
+      "width": 1080,
+      "height": 68,
+      "alt": "Secondary sub-navigation bar pairing path breadcrumbs on the left with a segmented view toggle on the right",
+      "tags": [
+        "breadcrumb",
+        "segmented",
+        "subnav"
+      ],
+      "observation": "Separates hierarchy orientation on the left from display mode toggles on the right.",
+      "observedAt": "2026-12-13",
+      "usage": "inspiration",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "contextRect": {
+        "x": 180,
+        "y": 72,
+        "width": 1080,
+        "height": 68
+      },
+      "cropPath": "visual-swapped/el-nav-07.png",
+      "contextPath": "visual-swapped/context/el-nav-07-page.png"
+    },
+    {
+      "id": "el-nav-08",
+      "revision": 1,
+      "kind": "navigation",
+      "title": "Mobile drawer menu",
+      "viewport": "mobile",
+      "width": 320,
+      "height": 740,
+      "alt": "Tall mobile slide-over navigation drawer with stacked destinations and bottom primary action",
+      "tags": [
+        "mobile",
+        "drawer",
+        "vertical"
+      ],
+      "observation": "Single-column stacked destinations with full-width bottom action button.",
+      "observedAt": "2026-12-13",
+      "usage": "inspiration",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "contextRect": {
+        "x": 0,
+        "y": 0,
+        "width": 320,
+        "height": 740
+      },
+      "cropPath": "visual-swapped/el-nav-08.png",
+      "contextPath": "visual-swapped/context/el-nav-08-page.png"
+    },
+    {
+      "id": "el-hero-01",
+      "revision": 1,
+      "kind": "hero",
+      "title": "Split product hero",
+      "viewport": "desktop",
+      "width": 1280,
+      "height": 620,
+      "alt": "Two-column hero with left-aligned headline and buttons next to a structured right product card",
+      "tags": [
+        "hero",
+        "split",
+        "landing"
+      ],
+      "observation": "Balances editorial left copy with a concrete right-hand interface preview.",
+      "observedAt": "2026-12-13",
+      "usage": "inspiration",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "contextRect": {
+        "x": 80,
+        "y": 72,
+        "width": 1280,
+        "height": 620
+      },
+      "cropPath": "visual-swapped/el-hero-01.png",
+      "contextPath": "visual-swapped/context/el-hero-01-page.png"
+    },
+    {
+      "id": "el-hero-02",
+      "revision": 1,
+      "kind": "hero",
+      "title": "Centered editorial hero",
+      "viewport": "desktop",
+      "width": 1280,
+      "height": 540,
+      "alt": "Centered headline and single button stacked above a three-card product strip",
+      "tags": [
+        "hero",
+        "centered",
+        "editorial"
+      ],
+      "observation": "Single focal CTA above a wide horizontal preview container.",
+      "observedAt": "2026-12-13",
+      "usage": "inspiration",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "contextRect": {
+        "x": 80,
+        "y": 72,
+        "width": 1280,
+        "height": 540
+      },
+      "cropPath": "visual-swapped/el-hero-02.png",
+      "contextPath": "visual-swapped/context/el-hero-02-page.png"
+    },
+    {
+      "id": "el-hero-03",
+      "revision": 1,
+      "kind": "hero",
+      "title": "Mobile compact hero",
+      "viewport": "mobile",
+      "width": 390,
+      "height": 520,
+      "alt": "Stacked mobile hero with headline, full-width primary button, and single preview card",
+      "tags": [
+        "hero",
+        "mobile",
+        "stacked"
+      ],
+      "observation": "Keeps headline, single action, and first visual preview visible on a small viewport.",
+      "observedAt": "2026-12-13",
+      "usage": "inspiration",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "cropPath": "visual-swapped/el-hero-03.png"
+    },
+    {
+      "id": "el-price-01",
+      "revision": 1,
+      "kind": "pricing",
+      "title": "Three-tier comparison",
+      "viewport": "desktop",
+      "width": 1200,
+      "height": 560,
+      "alt": "Three side-by-side pricing cards with dark elevated middle tier",
+      "tags": [
+        "pricing",
+        "tiers",
+        "comparison"
+      ],
+      "observation": "Uses dark surface inversion on the middle tier instead of decorative badges.",
+      "observedAt": "2026-12-13",
+      "usage": "reusable",
+      "componentRef": "repo://open-design-kit/src/PricingComparison.tsx",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "contextRect": {
+        "x": 120,
+        "y": 120,
+        "width": 1200,
+        "height": 560
+      },
+      "cropPath": "visual-swapped/el-price-01.png",
+      "contextPath": "visual-swapped/context/el-price-01-page.png"
+    },
+    {
+      "id": "el-price-02",
+      "revision": 1,
+      "kind": "pricing",
+      "title": "Compact plan cards",
+      "viewport": "mobile",
+      "width": 390,
+      "height": 600,
+      "alt": "Vertically stacked mobile pricing cards with primary tier first",
+      "tags": [
+        "pricing",
+        "mobile",
+        "cards"
+      ],
+      "observation": "Places the recommended tier first on mobile so it does not sit below the fold.",
+      "observedAt": "2026-12-13",
+      "usage": "inspiration",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "contextRect": {
+        "x": 0,
+        "y": 96,
+        "width": 390,
+        "height": 600
+      },
+      "cropPath": "visual-swapped/el-price-02.png",
+      "contextPath": "visual-swapped/context/el-price-02-page.png"
+    },
+    {
+      "id": "el-empty-01",
+      "revision": 1,
+      "kind": "empty-state",
+      "title": "First-run workspace empty state",
+      "viewport": "desktop",
+      "width": 760,
+      "height": 420,
+      "alt": "Dashed-border empty workspace panel with geometric icon, headline, and two actions",
+      "tags": [
+        "empty-state",
+        "onboarding",
+        "first-run"
+      ],
+      "observation": "Pairs one clear creation CTA with a quieter secondary documentation action.",
+      "observedAt": "2026-12-13",
+      "usage": "reusable",
+      "componentRef": "repo://open-design-kit/src/EmptyWorkspace.tsx",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "contextRect": {
+        "x": 340,
+        "y": 200,
+        "width": 760,
+        "height": 420
+      },
+      "cropPath": "visual-swapped/el-empty-01.png",
+      "contextPath": "visual-swapped/context/el-empty-01-page.png"
+    },
+    {
+      "id": "el-empty-02",
+      "revision": 1,
+      "kind": "empty-state",
+      "title": "Filtered zero-results state",
+      "viewport": "desktop",
+      "width": 720,
+      "height": 340,
+      "alt": "Centered zero-results panel showing active filter pills and a single clear-filters button",
+      "tags": [
+        "empty-state",
+        "filters",
+        "search"
+      ],
+      "observation": "Surfaces active filter pills directly above the reset action with no unrelated items.",
+      "observedAt": "2026-12-13",
+      "usage": "inspiration",
+      "source": {
+        "id": "src-open-design-fixtures",
+        "title": "Open Design Synthetic Visual Fixtures",
+        "origin": "internal://open-design/fixtures/v1",
+        "owner": "Open Design",
+        "rights": "owned",
+        "allowModelTransfer": true,
+        "reviewedAt": "2026-12-13"
+      },
+      "cropPath": "visual-swapped/el-empty-02.png"
+    }
+  ]
+}

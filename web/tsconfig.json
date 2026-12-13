@@ -1,18 +1,9 @@
 {
+  "extends": "../tsconfig.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "jsx": "react-jsx",
-    "strict": true,
-    "noEmit": true,
-    "isolatedModules": true,
-    "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true,
-    "useDefineForClassFields": true,
-    "skipLibCheck": true,
-    "types": ["vite/client"]
+    "rootDir": "..", "noEmit": true, "lib": ["ES2023", "DOM"],
+    "jsx": "react-jsx", "types": ["vite/client","node"], "module": "ESNext",
+    "moduleResolution": "Bundler"
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["*.tsx"]
 }

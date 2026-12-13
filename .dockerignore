@@ -1,9 +1,0 @@
-node_modules
-dist
-web/node_modules
-web/dist
-.env
-.git
-assets/*
-!assets/.gitkeep
-npm-debug.log

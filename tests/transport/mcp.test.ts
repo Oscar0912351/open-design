@@ -1,0 +1,203 @@
+import type { AddressInfo } from "node:net";
+import path from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { FastifyInstance } from "fastify";
+import sharp from "sharp";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ManifestCatalogRepository } from "../../src/catalog/manifestAdapter.js";
+import { buildApp } from "../../src/server/app.js";
+
+const manifestPath = path.resolve(import.meta.dirname, "../../fixtures/manifest.json");
+const TEST_TOKEN = "od_test_token_0123456789abcdef";
+
+function extractImages(
+  content: Array<{ type: string; data?: string; mimeType?: string; text?: string }>,
+): Array<{ data: string; mimeType: string }> {
+  return content
+    .filter(
+      (block): block is { type: "image"; data: string; mimeType: string } =>
+        block.type === "image" &&
+        typeof block.data === "string" &&
+        typeof block.mimeType === "string",
+    )
+    .map((b) => ({ data: b.data, mimeType: b.mimeType }));
+}
+
+describe("Task 05 MCP Streamable HTTP transport", () => {
+  let app: FastifyInstance;
+  let baseUrl: string;
+
+  beforeAll(async () => {
+    const repo = await ManifestCatalogRepository.fromFile(manifestPath);
+    app = buildApp({ repository: repo, bearerToken: TEST_TOKEN });
+    await app.listen({ host: "127.0.0.1", port: 0 });
+    const addr = app.server.address() as AddressInfo;
+    baseUrl = `http://127.0.0.1:${addr.port}`;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  async function createClient(): Promise<{
+    client: Client;
+    transport: StreamableHTTPClientTransport;
+  }> {
+    const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), {
+      requestInit: {
+        headers: {
+          Authorization: `Bearer ${TEST_TOKEN}`,
+        },
+      },
+    });
+    const client = new Client({ name: "open-design-test-client", version: "1.0.0" });
+    await client.connect(transport);
+    return { client, transport };
+  }
+
+  it("rejects unauthorized MCP requests and exposes /live and /ready", async () => {
+    const unauth = await fetch(`${baseUrl}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    });
+    expect(unauth.status).toBe(401);
+
+    const live = await fetch(`${baseUrl}/live`);
+    expect(live.status).toBe(200);
+
+    const ready = await fetch(`${baseUrl}/ready`);
+    expect(ready.status).toBe(200);
+    const readyBody = (await ready.json()) as { ok: boolean; allowedElements: number };
+    expect(readyBody.ok).toBe(true);
+    expect(readyBody.allowedElements).toBe(15);
+  });
+
+  it("lists exactly two read-only tools, browses with real decoded image blocks, and inspects two chosen IDs in exact order", async () => {
+    const { client, transport } = await createClient();
+    try {
+      const listed = await client.listTools();
+      expect(listed.tools.map((t) => t.name).sort()).toEqual([
+        "explore_elements",
+        "inspect_elements",
+      ]);
+
+      // 1. Visual index
+      const indexCall = await client.callTool({ name: "explore_elements", arguments: {} });
+      const indexContent = indexCall.content as Array<{
+        type: string;
+        data?: string;
+        mimeType?: string;
+        text?: string;
+      }>;
+      const indexImages = extractImages(indexContent);
+      expect(indexImages.length).toBe(1);
+      const indexImgMeta = await sharp(Buffer.from(indexImages[0]?.data ?? "", "base64")).metadata();
+      expect(indexImgMeta.format).toBe("png");
+      expect(indexImgMeta.width).toBeGreaterThan(200);
+
+      // 2. Browse navigation page 1 & page 2
+      const navPage1 = await client.callTool({
+        name: "explore_elements",
+        arguments: { kind: "navigation", limit: 6 },
+      });
+      const nav1Content = navPage1.content as Array<{
+        type: string;
+        data?: string;
+        mimeType?: string;
+        text?: string;
+      }>;
+      const nav1Images = extractImages(nav1Content);
+      expect(nav1Images.length).toBe(1);
+      const nav1SheetMeta = await sharp(Buffer.from(nav1Images[0]?.data ?? "", "base64")).metadata();
+      expect(nav1SheetMeta.width).toBeLessThanOrEqual(1536);
+      expect(nav1SheetMeta.height).toBeLessThanOrEqual(1536);
+
+      const nav1Struct = navPage1.structuredContent as {
+        status: string;
+        nextCursor: string | null;
+        items: Array<{ id: string }>;
+      };
+      expect(nav1Struct.status).toBe("ok");
+      expect(nav1Struct.nextCursor).not.toBeNull();
+      // Ensure base64 image data is never stuffed into text or structuredContent
+      expect(JSON.stringify(nav1Struct)).not.toContain("iVBORw0KGgo");
+
+      const navPage2 = await client.callTool({
+        name: "explore_elements",
+        arguments: { kind: "navigation", limit: 6, cursor: nav1Struct.nextCursor },
+      });
+      const nav2Struct = navPage2.structuredContent as {
+        status: string;
+        items: Array<{ id: string }>;
+        nextCursor: string | null;
+      };
+      expect(nav2Struct.status).toBe("ok");
+      expect(nav2Struct.items.length).toBe(2);
+      expect(nav2Struct.nextCursor).toBeNull();
+
+      // 3. Inspect two chosen IDs in explicit reverse order (el-nav-05 before el-nav-04)
+      const inspectCall = await client.callTool({
+        name: "inspect_elements",
+        arguments: { ids: ["el-nav-05", "el-nav-04"], view: "crop" },
+      });
+      const inspectContent = inspectCall.content as Array<{
+        type: string;
+        data?: string;
+        mimeType?: string;
+        text?: string;
+      }>;
+      const inspectImages = extractImages(inspectContent);
+      expect(inspectImages.length).toBe(2);
+
+      // Verify text ID precedes each image block in exact requested order
+      const firstImageIdx = inspectContent.findIndex((b) => b.type === "image");
+      expect(inspectContent[firstImageIdx - 1]?.text).toContain("el-nav-05");
+      const secondImageIdx = inspectContent.findIndex(
+        (b, idx) => idx > firstImageIdx && b.type === "image",
+      );
+      expect(inspectContent[secondImageIdx - 1]?.text).toContain("el-nav-04");
+
+      for (const img of inspectImages) {
+        const meta = await sharp(Buffer.from(img.data, "base64")).metadata();
+        expect(meta.width).toBe(1200);
+        expect(meta.height).toBe(84);
+      }
+
+      // 4. images=false returns zero image blocks
+      const textOnly = await client.callTool({
+        name: "explore_elements",
+        arguments: { kind: "hero", images: false },
+      });
+      const textOnlyImages = extractImages(
+        textOnly.content as Array<{ type: string; data?: string; mimeType?: string }>,
+      );
+      expect(textOnlyImages.length).toBe(0);
+      expect((textOnly.structuredContent as { imageStatus: string }).imageStatus).toBe(
+        "omitted_by_request",
+      );
+
+      // 5. Unknown ID returns unavailable; unknown kind returns empty
+      const missingId = await client.callTool({
+        name: "inspect_elements",
+        arguments: { ids: ["el-unknown-999"], view: "crop" },
+      });
+      expect((missingId.structuredContent as { status: string }).status).toBe("unavailable");
+
+      const emptyKind = await client.callTool({
+        name: "explore_elements",
+        arguments: { kind: "nonexistent-category" },
+      });
+      expect((emptyKind.structuredContent as { status: string }).status).toBe("empty");
+      expect(
+        extractImages(
+          emptyKind.content as Array<{ type: string; data?: string; mimeType?: string }>,
+        ).length,
+      ).toBe(0);
+    } finally {
+      await transport.close();
+      await client.close();
+    }
+  });
+});

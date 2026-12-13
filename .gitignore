@@ -1,11 +1,7 @@
 node_modules/
 dist/
-.env
-.env.*
-!.env.example
-assets/
-!.gitkeep
-data/first-batch.generated.json
-data/first-batch-assets/
 *.log
-.DS_Store
+.tmp-*/
+.local/
+.env*
+*.sqlite*

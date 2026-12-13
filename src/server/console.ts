@@ -1,0 +1,246 @@
+import { createHash, randomBytes } from "node:crypto";
+import cookies from "@fastify/cookie";
+import rateLimit from "@fastify/rate-limit";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
+import type { Usage } from "./usage.js";
+
+export const registeredOrigin = "https://design.ossidev.dk";
+const central = "https://ossidev.dk/api/auth";
+const nonce = () => randomBytes(32).toString("base64url");
+const profile = z.object({
+  user: z.object({
+    userId: z.string().min(1),
+    username: z.string().min(1),
+    isAdmin: z.literal(true),
+    needsTerms: z.literal(false),
+    needsUsername: z.literal(false),
+  }),
+});
+type User = { id: string; name: string };
+type Flow = {
+  state: string;
+  verifier: string;
+  expires: number;
+  pending?: string;
+};
+type Options = { origin: string; usage: Usage; preview?: boolean };
+
+async function centralRequest(path: string, body?: object, token?: string) {
+  const response = await fetch(`${central}/${path}`, {
+    method: body ? "POST" : "GET",
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  if (!response.ok) throw new Error("Central rejected request");
+  return await response.json();
+}
+
+export async function consoleRoutes(
+  app: FastifyInstance,
+  { origin, usage, preview = false }: Options,
+) {
+  const local = origin !== registeredOrigin;
+  if (local && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
+    throw new Error("Unregistered origin");
+  if (preview && (!local || process.env.NODE_ENV === "production"))
+    throw new Error("Preview is local only");
+  await app.register(cookies);
+  await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
+  const sessions = new Map<string, User & { expires: number }>();
+  const flows = new Map<string, Flow>();
+  const cleanup = setInterval(() => {
+    for (const list of [sessions, flows])
+      for (const [id, value] of list)
+        if (value.expires <= Date.now()) list.delete(id);
+  }, 60000).unref();
+  app.addHook("onClose", () => {
+    clearInterval(cleanup);
+    return Promise.resolve();
+  });
+  const options = {
+    path: "/",
+    secure: !local,
+    httpOnly: true,
+    sameSite: "lax" as const,
+  };
+  const sid = local ? "od_local" : "__Host-od";
+  const fid = local ? "od_flow" : "__Host-od-flow";
+  const session = (req: FastifyRequest) => {
+    const user = sessions.get(req.cookies[sid] ?? "");
+    return user && user.expires > Date.now() ? user : undefined;
+  };
+  function signIn(req: FastifyRequest, reply: FastifyReply, user: User) {
+    sessions.delete(req.cookies[sid] ?? "");
+    const id = nonce();
+    sessions.set(id, { ...user, expires: Date.now() + 900000 });
+    reply.setCookie(sid, id, { ...options, maxAge: 900 });
+    reply.clearCookie(fid, options);
+  }
+  async function complete(
+    req: FastifyRequest,
+    reply: FastifyReply,
+    data: unknown,
+  ) {
+    const { accessToken } = z
+      .object({ accessToken: z.string().min(1) })
+      .parse(data);
+    const { user } = profile.parse(
+      await centralRequest("me", undefined, accessToken),
+    );
+    signIn(req, reply, { id: user.userId, name: user.username });
+  }
+  app.addHook("onRequest", async (req, reply) => {
+    reply
+      .header("Cache-Control", "no-store")
+      .header("Referrer-Policy", "no-referrer");
+    if (
+      req.headers.host !== new URL(origin).host ||
+      (req.method !== "GET" &&
+        req.method !== "HEAD" &&
+        req.headers.origin !== origin)
+    ) {
+      return reply.code(403).send({ error: "Invalid origin" });
+    }
+  });
+  app.get("/api/session", (req) => {
+    const user = session(req);
+    return {
+      name: user?.name ?? null,
+      mode: preview ? "preview" : local ? "unavailable" : "central",
+    };
+  });
+  if (preview)
+    app.post("/api/preview", (req, reply) => {
+      signIn(req, reply, { id: "preview", name: "Local preview" });
+      return { ok: true };
+    });
+  if (!local) {
+    app.get("/api/login/:provider", (req, reply) => {
+      const { provider } = z
+        .object({ provider: z.enum(["github", "google", "discord"]) })
+        .parse(req.params);
+      const id = nonce(),
+        state = nonce(),
+        verifier = nonce();
+      flows.set(id, { state, verifier, expires: Date.now() + 300000 });
+      reply.setCookie(fid, id, { ...options, maxAge: 300 });
+      const query = new URLSearchParams({
+        app: "open-design",
+        client: "web",
+        state,
+        code_challenge_method: "S256",
+        code_challenge: createHash("sha256")
+          .update(verifier)
+          .digest("base64url"),
+      });
+      return reply.redirect(`${central}/oauth/${provider}?${query.toString()}`);
+    });
+    app.get("/oauth-callback", async (req, reply) => {
+      const id = req.cookies[fid] ?? "";
+      const flow = flows.get(id);
+      flows.delete(id);
+      const query = z
+        .object({ state: z.string(), code: z.string().min(1) })
+        .safeParse(req.query);
+      if (
+        !flow ||
+        flow.pending ||
+        flow.expires <= Date.now() ||
+        !query.success ||
+        query.data.state !== flow.state
+      )
+        return reply.redirect("/#login-error");
+      try {
+        const result = await centralRequest("oauth/exchange", {
+          code: query.data.code,
+          client_id: "ossi-opendesign",
+          code_verifier: flow.verifier,
+        });
+        const challenge = z
+          .object({
+            requires2FA: z.literal(true),
+            pending2FAToken: z.string().min(1),
+          })
+          .safeParse(result);
+        if (challenge.success) {
+          flows.set(id, { ...flow, pending: challenge.data.pending2FAToken });
+          return await reply.redirect("/#verify");
+        }
+        await complete(req, reply, result);
+        return await reply.redirect("/#console");
+      } catch {
+        req.log.warn("Central login or role check failed");
+        return reply.redirect("/#login-error");
+      }
+    });
+    app.post(
+      "/api/verify",
+      { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
+      async (req, reply) => {
+        const id = req.cookies[fid] ?? "";
+        const flow = flows.get(id);
+        const body = z
+          .object({ code: z.string().regex(/^\d{6}$/) })
+          .safeParse(req.body);
+        if (flow?.pending && flow.expires > Date.now() && body.success) {
+          try {
+            const data = await centralRequest("2fa/challenge", {
+              app: "open-design",
+              pending2FAToken: flow.pending,
+              totpCode: body.data.code,
+            });
+            flows.delete(id);
+            await complete(req, reply, data);
+            return { ok: true };
+          } catch {
+            req.log.warn("Central verification failed");
+          }
+        }
+        return reply.code(403).send({ error: "Verification failed" });
+      },
+    );
+  }
+  app.post("/api/logout", (req, reply) => {
+    sessions.delete(req.cookies[sid] ?? "");
+    flows.delete(req.cookies[fid] ?? "");
+    reply.clearCookie(sid, options).clearCookie(fid, options);
+    return { ok: true };
+  });
+  app.get("/api/console", (req, reply) => {
+    const user = session(req);
+    if (!user) return reply.code(401).send();
+    const query = z
+      .object({
+        before: z.coerce.number().int().positive().optional(),
+        key: z.uuid().optional(),
+      })
+      .safeParse(req.query);
+    if (!query.success) return reply.code(400).send();
+    return usage.summary(
+      user.id,
+      query.data.before ?? Number.MAX_SAFE_INTEGER,
+      query.data.key ?? "",
+    );
+  });
+  app.post("/api/keys", (req, reply) => {
+    const user = session(req);
+    if (!user) return reply.code(401).send();
+    const body = z
+      .object({ name: z.string().trim().min(1).max(60) })
+      .safeParse(req.body);
+    if (!body.success) return reply.code(400).send();
+    return usage.create(user.id, body.data.name);
+  });
+  app.delete<{ Params: { id: string } }>("/api/keys/:id", (req, reply) => {
+    const user = session(req);
+    if (!user) return reply.code(401).send();
+    if (!usage.revoke(user.id, req.params.id)) return reply.code(404).send();
+    return { ok: true };
+  });
+}

@@ -99,7 +99,7 @@ it("keeps Central's browser identity across verification and later sign-ins", as
     });
     expect(verified.statusCode).toBe(200);
     expect(sentCookies(1)).toBe(device);
-    expect(JSON.parse(String(central.mock.calls[1]?.[1]?.body))).toMatchObject({
+    expect(JSON.parse(central.mock.calls[1]?.[1]?.body as string)).toMatchObject({
       trustDevice: true,
     });
     expect(verified.cookies).toContainEqual(

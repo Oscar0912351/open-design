@@ -358,7 +358,9 @@ export function Console({ page, Dialog }: Props) {
                   type="checkbox"
                   checked={trustDevice}
                   disabled={busy}
-                  onChange={(e) => setTrustDevice(e.target.checked)}
+                  onChange={(e) => {
+                    setTrustDevice(e.target.checked);
+                  }}
                 />
                 Remember this browser across OSSI apps
               </label>

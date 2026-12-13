@@ -15,6 +15,7 @@
     "build": "tsc -p tsconfig.json && vite build web --outDir ../dist/web",
     "start": "npm run build && node dist/scripts/start.js",
     "preview": "npm run build && node dist/scripts/start.js --preview",
+    "archive": "npm run build && node dist/scripts/start.js --preview --archive",
     "fixtures:generate": "tsx scripts/generate-fixtures.ts",
     "demo": "tsx scripts/demo.ts"
   },

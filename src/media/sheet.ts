@@ -10,6 +10,7 @@ export interface ContactSheetEntry {
   label: string;
   sublabel: string;
   filePath: string;
+  top?: { width: number; height: number };
 }
 
 function escapeXml(value: string): string {
@@ -76,8 +77,9 @@ export async function renderContactSheet(options: {
     const cellY = outerPad + row * (cellHeight + gap);
 
     // Orient & fit inside the dedicated image area without upscaling or cropping
-    const oriented = await sharp(entry.filePath).rotate().png().toBuffer();
-    const fitted = await sharp(oriented)
+    const oriented = sharp(entry.filePath).autoOrient();
+    if (entry.top) oriented.extract({ left: 0, top: 0, ...entry.top });
+    const fitted = await oriented
       .resize({
         width: imageBoxWidth,
         height: imageBoxHeight,

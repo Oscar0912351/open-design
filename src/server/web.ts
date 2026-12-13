@@ -3,13 +3,13 @@ import type { FastifyInstance } from "fastify";
 import type { CatalogRepository } from "../catalog/contract.js";
 import { inspectElements } from "../catalog/inspect.js";
 
-// Opt-in loopback demo only. Never mount this on a private production catalog.
+// Never mount this on a private production catalog.
 export function registerDemoWeb(
   app: FastifyInstance,
   repository: CatalogRepository,
   root: string,
 ) {
-  if (!["fixtures-v1-a", "fixtures-v1-b"].includes(repository.catalogVersion)) {
+  if (!["fixtures-v1-a", "fixtures-v1-b", "curated-v2"].includes(repository.catalogVersion)) {
     throw new Error("The web demo only accepts sample catalogs.");
   }
   void app.register(fastifyStatic, { root });
@@ -32,6 +32,15 @@ export function registerDemoWeb(
     "/api/samples/:id/:view",
     async (request, reply) => {
       const { id, view } = request.params;
+      const page = repository.getAllowedElementById(id);
+      if (view === "original" && page) {
+        return reply.header("Cache-Control", "private, max-age=3600")
+          .sendFile(page.cropPath, repository.resolveAssetPath("."));
+      }
+      if (view === "frames" && page?.motionPath) {
+        return reply.header("Cache-Control", "private, max-age=3600")
+          .sendFile(page.motionPath, repository.resolveAssetPath("."));
+      }
       const result = await inspectElements(repository, { ids: [id], view });
       const image = result.images[0];
       if (!image) return reply.code(404).send({ error: result.status });

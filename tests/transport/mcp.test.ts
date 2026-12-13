@@ -26,10 +26,14 @@ function extractImages(
 
 describe("Task 05 MCP Streamable HTTP transport", () => {
   let app: FastifyInstance;
+  let trial: FastifyInstance;
   let baseUrl: string;
+  let repo: ManifestCatalogRepository;
 
   beforeAll(async () => {
-    const repo = await ManifestCatalogRepository.fromFile(manifestPath);
+    repo = await ManifestCatalogRepository.fromFile(path.resolve("fixtures/pages.json"));
+    trial = buildApp({ repository: await ManifestCatalogRepository.fromFile(manifestPath), bearerToken: TEST_TOKEN });
+    await trial.listen({ host: "127.0.0.1", port: 0 });
     app = buildApp({ repository: repo, bearerToken: TEST_TOKEN });
     await app.listen({ host: "127.0.0.1", port: 0 });
     const addr = app.server.address() as AddressInfo;
@@ -38,13 +42,15 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
 
   afterAll(async () => {
     await app.close();
+    await trial.close();
   });
 
-  async function createClient(): Promise<{
+  async function createClient(server = app): Promise<{
     client: Client;
     transport: StreamableHTTPClientTransport;
   }> {
-    const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), {
+    const addr = server.server.address() as AddressInfo;
+    const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${addr.port}/mcp`), {
       requestInit: {
         headers: {
           Authorization: `Bearer ${TEST_TOKEN}`,
@@ -71,11 +77,69 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
     expect(ready.status).toBe(200);
     const readyBody = (await ready.json()) as { ok: boolean; allowedElements: number };
     expect(readyBody.ok).toBe(true);
-    expect(readyBody.allowedElements).toBe(15);
+    expect(readyBody.allowedElements).toBe(repo.listAllowedElements().length);
+  });
+
+  it("discovers standalone websites, reads linked details, the last page slice and motion frames", async () => {
+    const { client } = await createClient();
+    try {
+      const browse = await client.callTool({ name: "explore_elements", arguments: { kind: "website", images: false } });
+      const records = repo.listAllowedElements();
+      expect(browse.structuredContent).toMatchObject({ total: records.filter(item => item.kind === "website").length });
+      const heroes = await client.callTool({ name: "explore_elements", arguments: { kind: "hero" } });
+      expect(heroes.structuredContent).toMatchObject({
+        total: records.filter(item => item.kind === "hero").length, imageStatus: "included",
+      });
+      const inspect = (id: string, slice?: number) => client.callTool({
+        name: "inspect_elements", arguments: { ids: [id], view: "crop", slice, images: slice !== undefined },
+      });
+      expect((await inspect("site-ref-dedly")).structuredContent).toMatchObject({ items: [{ details: [] }] });
+      expect((await inspect("site-linear-hero")).structuredContent).toMatchObject({
+        items: [{ page: { id: "site-linear" }, source: { owner: "Linear", rights: "reference" } }],
+      });
+      const result = await inspect("site-clerk", 8);
+      expect(result.structuredContent).toMatchObject({
+        items: [{
+          sliceCount: 8,
+          slice: 8,
+          details: [
+            { id: "site-clerk-hero" },
+            { id: "site-clerk-authentication" },
+            { id: "site-clerk-billing" },
+            { id: "site-clerk-sdk" },
+          ],
+        }],
+      });
+      const [image] = extractImages(result.content as { type: string; data?: string; mimeType?: string }[]);
+      const pixels = await sharp(Buffer.from(image?.data ?? "", "base64")).removeAlpha().raw().toBuffer();
+      const expected = await sharp(repo.resolveAssetPath("library/sites/clerk-full.avif"))
+        .extract({ top: 7000, left: 0, width: 1440, height: 628 }).removeAlpha().raw().toBuffer();
+      expect(pixels.equals(expected)).toBe(true);
+      expect((await inspect("site-clerk", 9)).structuredContent).toMatchObject({ status: "unavailable" });
+      for (const withdrawn of ["loopy", "chiang-v4", "site-tempo", "ref-mizu", "archive-linear-full", "el-nav-05"]) {
+        expect((await inspect(withdrawn)).structuredContent).toMatchObject({ status: "unavailable" });
+      }
+
+      const moving = records.find(item => item.motionPath);
+      if (!moving) throw new Error("Catalog has no motion reference");
+      const motion = await client.callTool({ name: "inspect_elements", arguments: { ids: [moving.id], view: "motion" } });
+      expect(motion.structuredContent).toMatchObject({
+        status: "ok",
+        view: "motion",
+        items: [{ id: moving.id, motionFrames: moving.motionFrames, source: { rights: "reference" } }],
+      });
+      const [frames] = extractImages(motion.content as { type: string; data?: string; mimeType?: string }[]);
+      const sheet = await sharp(Buffer.from(frames?.data ?? "", "base64")).metadata();
+      expect(sheet.width).toBeGreaterThan(1000);
+      const still = await client.callTool({ name: "inspect_elements", arguments: { ids: ["site-linear"], view: "motion" } });
+      expect(still.structuredContent).toMatchObject({ status: "unavailable", items: [{ status: "motion_unavailable" }] });
+    } finally {
+      await client.close();
+    }
   });
 
   it("lists exactly two read-only tools, browses with real decoded image blocks, and inspects two chosen IDs in exact order", async () => {
-    const { client, transport } = await createClient();
+    const { client, transport } = await createClient(trial);
     try {
       const listed = await client.listTools();
       expect(listed.tools.map((t) => t.name).sort()).toEqual([

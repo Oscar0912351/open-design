@@ -219,8 +219,8 @@ function Landing() {
           Design inspiration for <em>AI agents.</em>
         </h1>
         <p>
-          Give your coding agent a curated library of UI elements to browse,
-          inspect and compare visually through MCP.
+          Let your agent explore entire websites, compare layouts and look
+          closer at individual details through MCP.
         </p>
         <div className="actions">
           <a className="btn primary" href="#library">
@@ -244,8 +244,8 @@ function Landing() {
           </p>
           <h3>Inspect the details</h3>
           <p>
-            It can open up to three elements together, then see where each one
-            sits on the original page when context is available.
+            Compare three pages side by side, read a long page in sections or
+            trace a detail back to its original layout.
           </p>
           <h3>Choose what fits</h3>
           <p>
@@ -261,18 +261,62 @@ function Landing() {
   );
 }
 
-type Sample = InspectedElementOk & { tags: string[] };
+type Sample = Pick<
+  InspectedElementOk,
+  | "id"
+  | "title"
+  | "kind"
+  | "viewport"
+  | "width"
+  | "height"
+  | "alt"
+  | "usage"
+  | "componentRef"
+  | "observation"
+  | "page"
+  | "details"
+  | "motionFrames"
+> & {
+  source: Pick<InspectedElementOk["source"], "title" | "origin" | "rights"> & {
+    owner?: string;
+  };
+  revision?: number;
+  tags: string[];
+  archive?: boolean;
+  attribution?: string;
+  contextAvailable?: boolean;
+};
+
+function group(item: Sample) {
+  return item.kind === "website" ? "Websites" : item.kind === "interface" ? "Interfaces" : "Elements";
+}
+
+function imageUrl(item: Sample, context: boolean, motion = false) {
+  if (item.archive) return `/api/archive/${item.id}`;
+  return `/api/samples/${item.id}/${motion ? "frames" : context ? "context" : "original"}`;
+}
+
 function Preview({
   item,
   context = false,
+  reading = false,
+  cover = false,
+  motion = false,
 }: {
   item: Sample;
   context?: boolean;
+  reading?: boolean;
+  cover?: boolean;
+  motion?: boolean;
 }) {
   const [status, set] = useState("loading");
   const [attempt, retry] = useState(0);
   return (
-    <span className="frame">
+    <span
+      className={`frame ${group(item) !== "Elements" ? "website" : ""} ${reading ? "reading" : ""} device-${item.viewport}`}
+      tabIndex={reading ? 0 : undefined}
+      aria-label={reading ? `Scroll through ${item.title}` : undefined}
+    >
       {status === "loading" && <span role="status">Loading image…</span>}
       {status === "failed" ? (
         <button
@@ -285,61 +329,179 @@ function Preview({
         </button>
       ) : (
         <img
-          alt={context ? `Page containing ${item.title}` : item.alt}
+          alt={
+            motion
+              ? `Frames from ${item.title} in time order`
+              : context
+                ? `Page containing ${item.title}`
+                : item.alt
+          }
           onError={() => {
             set("failed");
           }}
           onLoad={() => {
             set("ready");
           }}
-          src={`/api/samples/${item.id}/${context ? "context" : "crop"}?attempt=${attempt}`}
+          loading="lazy"
+          src={`${imageUrl(item, context, motion)}?attempt=${attempt}${cover && item.archive && item.kind === "website" ? "&cover=1" : ""}`}
         />
       )}
     </span>
   );
 }
 
-function Inspection({ item }: { item: Sample }) {
+function Inspection({
+  item,
+  open,
+}: {
+  item: Sample;
+  open: (id: string) => void;
+}) {
   const [context, set] = useState(false);
+  const [motion, play] = useState(false);
+  const website = group(item) !== "Elements";
+  const [reading, read] = useState(website && item.height > 1400);
   return (
     <article>
       <h3>{item.title}</h3>
-      <Preview key={String(context)} item={item} context={context} />
+      <Preview
+        key={`${String(context)}-${String(reading)}-${String(motion)}`}
+        item={item}
+        context={context}
+        reading={reading && !motion}
+        motion={motion}
+      />
       <div className="tabs">
-        <button
-          aria-pressed={!context}
-          onClick={() => {
-            set(false);
-          }}
-        >
-          Element
-        </button>
-        <button
-          disabled={!item.contextAvailable}
-          aria-pressed={context}
-          onClick={() => {
-            set(true);
-          }}
-        >
-          {item.contextAvailable ? "Page context" : "No page context"}
-        </button>
+        {website && item.height > 1400 ? (
+          <>
+            <button
+              aria-pressed={reading && !motion}
+              onClick={() => {
+                read(true);
+                play(false);
+              }}
+            >
+              Scroll page
+            </button>
+            <button
+              aria-pressed={!reading && !motion}
+              onClick={() => {
+                read(false);
+                play(false);
+              }}
+            >
+              Overview
+            </button>
+          </>
+        ) : (
+          (item.contextAvailable || !!item.motionFrames) && (
+            <button
+              aria-pressed={!context && !motion}
+              onClick={() => {
+                set(false);
+                play(false);
+              }}
+            >
+              Still
+            </button>
+          )
+        )}
+        {item.contextAvailable && (
+          <button
+            aria-pressed={context}
+            onClick={() => {
+              set(true);
+              play(false);
+            }}
+          >
+            Page context
+          </button>
+        )}
+        {!!item.motionFrames && (
+          <button
+            aria-pressed={motion}
+            onClick={() => {
+              play(true);
+              set(false);
+            }}
+          >
+            Motion · {item.motionFrames} frames
+          </button>
+        )}
         <a
           className="btn"
-          href={`/api/samples/${item.id}/${context ? "context" : "crop"}`}
+          href={imageUrl(item, context, motion)}
           target="_blank"
           rel="noreferrer"
         >
           Full size <ArrowUpRight />
         </a>
       </div>
+      {item.page && (
+        <button
+          className="related"
+          onClick={() => {
+            if (item.page) open(item.page.id);
+          }}
+        >
+          View full reference: {item.page.title} <ArrowRight />
+        </button>
+      )}
+      {!!item.details?.length && (
+        <div className="related-list">
+          <strong>From this page</strong>
+          {item.details.map((detail) => (
+            <button
+              className="related"
+              key={detail.id}
+              onClick={() => {
+                open(detail.id);
+              }}
+            >
+              {detail.title} <ArrowRight />
+            </button>
+          ))}
+        </div>
+      )}
       <p>{item.observation ?? item.alt}</p>
+      {(item.source.rights === "licensed" || item.source.rights === "reference") && !item.archive && (
+        <div className="tabs">
+          <a className="btn" href={item.source.origin} target="_blank" rel="noreferrer">
+            Visit source <ArrowUpRight />
+          </a>
+          <a className="btn" href="/credits.txt" target="_blank" rel="noreferrer">
+            Credits <ArrowUpRight />
+          </a>
+        </div>
+      )}
+      {item.attribution && (
+        <div className="tabs">
+          <a
+            className="btn"
+            href={item.source.origin}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Visit source <ArrowUpRight />
+          </a>
+          <a
+            className="btn"
+            href={item.attribution}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Archive credit <ArrowUpRight />
+          </a>
+        </div>
+      )}
       <dl>
         {Object.entries({
-          "Element ID": item.id,
-          Revision: item.revision,
+          "Reference ID": item.id,
+          ...(item.revision ? { Revision: item.revision } : {}),
           Size: `${item.width} × ${item.height} · ${item.viewport}`,
           Source: item.source.title,
-          Owner: item.source.owner,
+          ...(item.source.owner ? { Owner: item.source.owner } : {}),
+          Rights: item.source.rights,
           Usage:
             item.usage === "inspiration"
               ? "Inspiration only"
@@ -355,11 +517,13 @@ function Inspection({ item }: { item: Sample }) {
   );
 }
 
-function Library() {
+function Library({ archive }: { archive: boolean }) {
   const [items, setItems] = useState<Sample[]>();
   const [failed, fail] = useState(false);
   const [attempt, retry] = useState(0);
   const [kind, filter] = useState("");
+  const [scope, setScope] = useState("All");
+  const [shown, more] = useState(60);
   const [device, selectDevice] = useState("");
   const [query, search] = useState("");
   const [savedOnly, toggle] = useState(false);
@@ -374,7 +538,9 @@ function Library() {
       warn(true);
     }
     const abort = new AbortController();
-    void fetch("/api/samples", { signal: abort.signal })
+    void fetch(archive ? "/api/archive" : "/api/samples", {
+      signal: abort.signal,
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error("Catalog unavailable");
         const samples = (await response.json()) as Sample[];
@@ -395,7 +561,7 @@ function Library() {
     return () => {
       abort.abort();
     };
-  }, [attempt]);
+  }, [attempt, archive]);
   function bookmark(id: string) {
     const next = saved.includes(id)
       ? saved.filter((x) => x !== id)
@@ -410,7 +576,7 @@ function Library() {
   if (failed)
     return (
       <main className="wrap">
-        <p role="alert">Couldn’t load the sample library.</p>
+        <p role="alert">Couldn’t load the library.</p>
         <button
           className="btn"
           onClick={() => {
@@ -428,12 +594,15 @@ function Library() {
         Loading library…
       </main>
     );
-  const visible = items.filter(
+  const scoped = items.filter(
+    (x) => scope === "All" || group(x) === scope,
+  );
+  const visible = scoped.filter(
     (x) =>
       (!kind || x.kind === kind) &&
       (!device || x.viewport === device) &&
       (!savedOnly || saved.includes(x.id)) &&
-      [x.id, x.title, x.kind, x.alt, ...x.tags]
+      [x.id, x.title, x.kind, x.alt, x.observation, x.source.title, ...x.tags]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
@@ -441,17 +610,51 @@ function Library() {
   return (
     <main className="wrap library">
       <div className="row">
-        <h1>Sample library</h1>
+        <h1>{archive ? "Private archive" : "Visual library"}</h1>
         <button
           className="btn"
           aria-pressed={savedOnly}
           onClick={() => {
+            if (!savedOnly) {
+              setScope("All");
+              filter("");
+            }
             toggle(!savedOnly);
           }}
         >
           <Bookmark /> Saved ({items.filter((x) => saved.includes(x.id)).length}
           )
         </button>
+      </div>
+      <p className="library-note">
+        {archive
+          ? "Local review only. These references are not shared with agents or published."
+          : "Interactions, motion, 3D, heroes and whole websites by working designers. Every reference credits its maker."}
+      </p>
+      <div className="scope">
+        {(archive ? ["All", "Websites", "Elements"] : ["All", "Websites", "Interfaces", "Elements"])
+          .filter((label) => label === "All" || items.some((x) => group(x) === label))
+          .map((label) => (
+          <button
+            key={label}
+            aria-pressed={scope === label}
+            onClick={() => {
+              setScope(label);
+              filter("");
+            }}
+          >
+            {label}{" "}
+            <small>
+              {
+                items.filter(
+                  (x) =>
+                    label === "All" ||
+                    group(x) === label,
+                ).length
+              }
+            </small>
+          </button>
+        ))}
       </div>
       {storageError && (
         <p role="alert">
@@ -463,8 +666,8 @@ function Library() {
           <Search />
           <input
             type="search"
-            aria-label="Search elements"
-            placeholder="Search elements or tags"
+            aria-label="Search references"
+            placeholder="Search library"
             value={query}
             onChange={(e) => {
               search(e.target.value);
@@ -487,49 +690,51 @@ function Library() {
         </select>
       </div>
       <div className="tabs">
-        {["", ...new Set(items.map((x) => x.kind))].map((k) => (
-          <button
-            key={k}
-            onClick={() => {
-              filter(k);
-            }}
-            aria-pressed={k === kind}
-          >
-            {k.replaceAll("-", " ") || "All elements"}
-          </button>
-        ))}
+        {scope === "Elements" &&
+          ["", ...new Set(scoped.map((x) => x.kind))].map((k) => (
+            <button
+              key={k}
+              onClick={() => {
+                filter(k);
+              }}
+              aria-pressed={k === kind}
+            >
+              {k.replaceAll("-", " ") || "All elements"}
+            </button>
+          ))}
         <small aria-live="polite">{visible.length} results</small>
       </div>
       {!visible.length && (
         <section className="empty">
           <h2>
-            {savedOnly ? "No saved elements here" : "No matching elements"}
+            {savedOnly ? "No saved references here" : "No matching references"}
           </h2>
           <p>
             {savedOnly
-              ? "Use the bookmark on any element to save it in this browser."
+              ? "Use the bookmark on any reference to save it in this browser."
               : "Try a different search or clear your filters."}
           </p>
           <button
             className="btn"
             onClick={() => {
               filter("");
+              setScope("All");
               search("");
               selectDevice("");
               toggle(false);
             }}
           >
-            Show all elements
+            Show all references
           </button>
         </section>
       )}
       <div className="grid">
-        {visible.map((x) => {
+        {visible.slice(0, shown).map((x) => {
           const chosen = selection.includes(x);
           return (
             <article key={x.id}>
               <div className="tile">
-                <Preview item={x} />
+                <Preview item={x} cover />
                 <button
                   aria-label={`Inspect ${x.title}`}
                   onClick={() => {
@@ -559,7 +764,7 @@ function Library() {
               </div>
               <div className="row">
                 <small>
-                  {x.kind} / {x.viewport}
+                  {x.kind.replaceAll("-", " ")} · {x.source.owner ?? x.source.title}
                 </small>
                 <label>
                   <input
@@ -581,6 +786,16 @@ function Library() {
           );
         })}
       </div>
+      {visible.length > shown && (
+        <button
+          className="btn more"
+          onClick={() => {
+            more(shown + 60);
+          }}
+        >
+          Show more ({visible.length - shown} left)
+        </button>
+      )}
       {selection.length > 0 && (
         <div className="tray">
           <button
@@ -603,14 +818,28 @@ function Library() {
       )}
       {!!opened.length && (
         <Dialog
-          title={opened.length > 1 ? "Compare elements" : "Element details"}
+          key={opened.map((x) => x.id).join(",")}
+          title={
+            opened.length > 1
+              ? "Compare references"
+              : opened[0]?.kind === "website"
+                ? "Website"
+                : opened[0]?.kind === "interface" ? "Interface" : "Element"
+          }
           close={() => {
             inspect([]);
           }}
         >
           <div className="compare">
             {opened.map((x) => (
-              <Inspection key={x.id} item={x} />
+              <Inspection
+                key={x.id}
+                item={x}
+                open={(id) => {
+                  const next = items.find((item) => item.id === id);
+                  if (next) inspect([next]);
+                }}
+              />
             ))}
           </div>
         </Dialog>
@@ -662,7 +891,7 @@ function Connect() {
         client’s image support.
       </p>
       <a href="#library" className="btn">
-        Browse samples <ArrowRight />
+        Browse library <ArrowRight />
       </a>
     </main>
   );
@@ -738,8 +967,8 @@ function App() {
       </header>
       {inConsole ? (
         <Console page={page} Dialog={Dialog} />
-      ) : page === "#library" ? (
-        <Library />
+      ) : page === "#library" || page === "#archive" ? (
+        <Library key={page} archive={page === "#archive"} />
       ) : page === "#connect" ? (
         <Connect />
       ) : (

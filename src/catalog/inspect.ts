@@ -38,7 +38,8 @@ export async function inspectElements(
     };
   }
 
-  const { ids, view } = parsed.data;
+  const { ids, view, slice } = parsed.data;
+  const sliceHeight = 1000;
   const includeImages = parsed.data.images ?? true;
   const maxTotalBudget = options?.maxTotalBase64Bytes ?? MAX_CALL_BASE64_BYTES;
 
@@ -59,6 +60,14 @@ export async function inspectElements(
       continue;
     }
 
+    const website = record.kind === "website" || record.kind === "interface";
+    const sliceCount = Math.ceil(record.height / sliceHeight);
+    if (slice !== undefined && (!website || view !== "crop" || slice > sliceCount)) {
+      entries.push({ id, status: "unavailable", message: website
+        ? `Use view='crop' with slice 1 to ${sliceCount}.` : "Only websites and interfaces have slices." });
+      continue;
+    }
+    const page = record.pageId ? repository.getAllowedElementById(record.pageId) : undefined;
     const contextAvailable = Boolean(record.contextPath && record.contextRect);
     if (view === "context" && !contextAvailable) {
       entries.push({
@@ -67,6 +76,17 @@ export async function inspectElements(
         revision: record.revision,
         title: record.title,
         message: `Full-page context is not available for '${record.id}'. Use view='crop' to inspect the element.`,
+      });
+      continue;
+    }
+
+    if (view === "motion" && !record.motionPath) {
+      entries.push({
+        status: "motion_unavailable",
+        id: record.id,
+        revision: record.revision,
+        title: record.title,
+        message: `No motion frames are recorded for '${record.id}'. Use view='crop' to inspect the still.`,
       });
       continue;
     }
@@ -97,6 +117,15 @@ export async function inspectElements(
       },
       view,
       contextAvailable,
+      ...(record.motionFrames ? { motionFrames: record.motionFrames } : {}),
+      ...(page ? { page: { id: page.id, title: page.title } } : {}),
+      ...(website ? {
+        sliceCount,
+        ...(slice ? { slice } : {}),
+        details: repository.listAllowedElements()
+          .filter(item => item.pageId === id)
+          .map(({ id, title, kind }) => ({ id, title, kind })),
+      } : {}),
     };
 
     const entryIndex = entries.length;
@@ -135,10 +164,21 @@ export async function inspectElements(
           rect: item.record.contextRect,
           maxBase64Bytes: perImageBudget,
         });
+      } else if (view === "motion") {
+        if (!item.record.motionPath) {
+          throw new Error(`Invariant broken: motion missing for ${item.record.id}`);
+        }
+        rendered = await renderCropDetail({
+          id: item.record.id,
+          filePath: repository.resolveAssetPath(item.record.motionPath),
+          maxBase64Bytes: perImageBudget,
+        });
       } else {
+        const y = ((slice ?? 1) - 1) * sliceHeight;
         rendered = await renderCropDetail({
           id: item.record.id,
           filePath: repository.resolveAssetPath(item.record.cropPath),
+          ...(slice ? { rect: { x: 0, y, width: item.record.width, height: Math.min(sliceHeight, item.record.height - y) } } : {}),
           maxBase64Bytes: perImageBudget,
         });
       }

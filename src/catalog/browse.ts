@@ -63,7 +63,7 @@ function computeSearchRank(record: CatalogElementRecord, normalizedQuery: string
     return 1;
   }
 
-  const observation = record.observation ? normalizeText(record.observation) : "";
+  const observation = normalizeText([record.observation, record.alt, record.source.title].join(" "));
   if (
     normTitle.includes(normalizedQuery) ||
     normKind.includes(normalizedQuery) ||
@@ -118,6 +118,7 @@ function toSummary(
     height: record.height,
     alt: record.alt,
     usage: record.usage,
+    ...(record.motionFrames ? { motionFrames: record.motionFrames } : {}),
     ...(kindCount !== undefined ? { kindCount } : {}),
   };
 }
@@ -246,7 +247,6 @@ export function browseCatalog(
     }
 
     ordered = Array.from(grouped.entries())
-      .sort(([kindA], [kindB]) => kindA.localeCompare(kindB, "en"))
       .map(([kind, bucket]) => {
         bucket.sort((a, b) =>
           compareSortKeys([0, normalizeText(a.title), a.id], [0, normalizeText(b.title), b.id]),
@@ -257,10 +257,11 @@ export function browseCatalog(
         }
         return {
           record: rep,
-          sortKey: [0, kind, rep.id] as SortKey,
+          sortKey: [kind === "website" ? -2 : kind === "interface" ? -1 : 0, kind, rep.id] as SortKey,
           kindCount: bucket.length,
         };
-      });
+      })
+      .sort((a, b) => compareSortKeys(a.sortKey, b.sortKey));
   } else {
     const candidates: RankedEntry[] = [];
     for (const rec of allAllowed) {

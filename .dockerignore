@@ -3,5 +3,5 @@
 !dist/
 !fixtures/
 fixtures/*
-!fixtures/manifest.json
-!fixtures/visual/
+!fixtures/pages.json
+!fixtures/library/

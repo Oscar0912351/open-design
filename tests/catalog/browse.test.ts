@@ -1,3 +1,4 @@
+import fs from "node:fs/promises";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { browseCatalog } from "../../src/catalog/browse.js";
@@ -11,6 +12,32 @@ describe("Task 03 browseCatalog", () => {
 
   beforeAll(async () => {
     repo = await ManifestCatalogRepository.fromFile(manifestPath);
+  });
+
+  it("leads with websites without skipping detail categories across index pages", async () => {
+    const catalog = await ManifestCatalogRepository.fromFile(path.resolve("fixtures/pages.json"));
+    let page = browseCatalog(catalog, {});
+    const kinds = page.items.map(item => item.kind);
+    expect(kinds[0]).toBe("website");
+    while (page.nextCursor) {
+      page = browseCatalog(catalog, { cursor: page.nextCursor });
+      kinds.push(...page.items.map(item => item.kind));
+    }
+    const all = catalog.listAllowedElements();
+    expect(kinds.sort()).toEqual([...new Set(all.map(item => item.kind))].sort());
+    expect(browseCatalog(catalog, { query: "linear homepage" }).items.map(item => item.id))
+      .toContain("site-linear");
+    expect(all.length).toBeGreaterThan(1000);
+    expect(all.some(item => item.motionPath)).toBe(true);
+    for (const item of all) {
+      expect(item.source.origin).toMatch(/^https:\/\//);
+      expect(item.source.owner).not.toBe("");
+      expect(item.cropPath).toMatch(/^library\//);
+      expect(item.source.rights).toBe("reference");
+      expect(item.usage).toBe("inspiration");
+      await fs.access(catalog.resolveAssetPath(item.cropPath));
+      if (item.motionPath) await fs.access(catalog.resolveAssetPath(item.motionPath));
+    }
   });
 
   it("starts in index mode on an empty call and reaches every allowed ID without knowing names", () => {

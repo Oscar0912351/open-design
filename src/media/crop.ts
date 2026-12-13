@@ -114,21 +114,17 @@ export async function renderCropDetail(options: {
   const maxBase64Bytes = options.maxBase64Bytes ?? MAX_CALL_BASE64_BYTES;
 
   // Apply EXIF orientation first so pixel coordinates always align with visual pixels
-  const oriented = await sharp(options.filePath).rotate().png().toBuffer({ resolveWithObject: true });
-
-  let workingBuffer = oriented.data;
+  const oriented = sharp(options.filePath).autoOrient();
   if (options.rect) {
-    validateRectInBounds(options.rect, oriented.info.width, oriented.info.height);
-    workingBuffer = await sharp(oriented.data)
-      .extract({
+    const info = await oriented.metadata();
+    validateRectInBounds(options.rect, info.autoOrient.width, info.autoOrient.height);
+    oriented.extract({
         left: options.rect.x,
         top: options.rect.y,
         width: options.rect.width,
         height: options.rect.height,
-      })
-      .png()
-      .toBuffer();
+      });
   }
-
+  const workingBuffer = await oriented.resize({ width: maxLongSide, height: maxLongSide, fit: "inside", withoutEnlargement: true }).png().toBuffer();
   return encodeWithinBudget(workingBuffer, options.id, maxBase64Bytes, maxLongSide);
 }

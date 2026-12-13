@@ -6,10 +6,10 @@ export type Viewport = (typeof VIEWPORTS)[number];
 export const USAGE_KINDS = ["inspiration", "reusable"] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
-export const SOURCE_RIGHTS = ["owned", "licensed", "internal-only", "unknown"] as const;
+export const SOURCE_RIGHTS = ["owned", "licensed", "reference", "internal-only", "unknown"] as const;
 export type SourceRights = (typeof SOURCE_RIGHTS)[number];
 
-export const INSPECT_VIEWS = ["crop", "context"] as const;
+export const INSPECT_VIEWS = ["crop", "context", "motion"] as const;
 export type InspectView = (typeof INSPECT_VIEWS)[number];
 
 export const EXPLORE_MODES = ["index", "elements"] as const;
@@ -50,8 +50,11 @@ export const catalogElementRecordSchema = z.object({
   componentRef: z.string().min(1).optional(),
   source: sourceSchema,
   cropPath: z.string().min(1),
+  pageId: z.string().min(1).optional(),
   contextPath: z.string().min(1).optional(),
   contextRect: pixelRectSchema.optional(),
+  motionPath: z.string().min(1).optional(),
+  motionFrames: z.number().int().min(2).optional(),
 });
 export type CatalogElementRecord = z.infer<typeof catalogElementRecordSchema>;
 
@@ -100,6 +103,7 @@ export const inspectInputSchema = z
       .max(3, "provide between 1 and 3 ids")
       .refine((ids) => new Set(ids).size === ids.length, "ids must be unique"),
     view: z.enum(INSPECT_VIEWS),
+    slice: z.number().int().positive().optional(),
     images: z.boolean().optional(),
   })
   .strict();
@@ -122,6 +126,7 @@ export interface ExploreItemSummary {
   height: number;
   alt: string;
   usage: UsageKind;
+  motionFrames?: number;
   kindCount?: number;
 }
 
@@ -168,12 +173,17 @@ export interface InspectedElementOk {
   };
   view: InspectView;
   contextAvailable: boolean;
+  motionFrames?: number;
+  page?: { id: string; title: string };
+  details?: { id: string; title: string; kind: string }[];
+  sliceCount?: number;
+  slice?: number;
   renderedWidth?: number;
   renderedHeight?: number;
 }
 
 export interface InspectedElementIssue {
-  status: "unavailable" | "context_unavailable";
+  status: "unavailable" | "context_unavailable" | "motion_unavailable";
   id: string;
   message: string;
   revision?: number;

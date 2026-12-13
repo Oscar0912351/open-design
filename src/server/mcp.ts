@@ -30,11 +30,11 @@ function formatExploreText(result: ExploreCatalogResult): string {
   const header =
     result.mode === "index"
       ? `Open Design visual index (${result.total} kinds, catalog ${result.catalogVersion}). Call explore_elements({ kind: "<slug>" }) to browse a category, or explore_elements({ mode: "elements" }) to browse all elements.`
-      : `Open Design elements (${result.items.length} of ${result.total} shown, catalog ${result.catalogVersion}). Call inspect_elements({ ids: ["..."], view: "crop" | "context" }) to look closely at 1-3 items.`;
+      : `Open Design elements (${result.items.length} of ${result.total} shown, catalog ${result.catalogVersion}). Call inspect_elements({ ids: ["..."], view: "crop" | "motion" | "context" }) to look closely at 1-3 items; view "motion" works where motion frames are listed.`;
 
   const lines = result.items.map((item) => {
     const countSuffix = item.kindCount !== undefined ? ` (${item.kindCount} items)` : "";
-    return `${item.number}. ${item.id} (rev ${item.revision}) | ${item.kind}${countSuffix} | "${item.title}" | ${item.viewport} ${item.width}x${item.height} | ${item.usage}`;
+    return `${item.number}. ${item.id} (rev ${item.revision}) | ${item.kind}${countSuffix} | "${item.title}" | ${item.viewport} ${item.width}x${item.height} | ${item.usage}${result.mode === "elements" && item.motionFrames ? ` | motion ${item.motionFrames} frames` : ""}`;
   });
 
   const footer = result.nextCursor
@@ -71,7 +71,16 @@ function formatInspectSummary(result: InspectResult): string {
       `usage=${entry.usage}`,
       `rights=${entry.source.rights}`,
       `context=${entry.contextAvailable ? "available" : "unavailable"}`,
+      entry.motionFrames
+        ? `motion=${entry.motionFrames} frames (view='motion'; time runs left to right, then top to bottom)`
+        : "motion=unavailable",
     ];
+    if (entry.page) parts.push(`Full reference: ${entry.page.title} (${entry.page.id})`);
+    if (entry.source.rights === "licensed" || entry.source.rights === "reference") parts.push(`Source: ${entry.source.owner} · ${entry.source.origin}`);
+    if (entry.sliceCount) {
+      parts.push(`${entry.slice ? `Slice ${entry.slice}` : "Full page"} of ${entry.sliceCount} slices. Use view='crop' and slice=1..${entry.sliceCount} to read top to bottom.`);
+      for (const detail of entry.details ?? []) parts.push(`${detail.kind}: ${detail.title} (${detail.id})`);
+    }
     if (entry.componentRef) {
       parts.push(`componentRef=${entry.componentRef}`);
     }
@@ -83,7 +92,7 @@ function formatInspectSummary(result: InspectResult): string {
   });
 
   return [
-    `Inspected ${result.items.length} element(s) in view="${result.view}" (status=${result.status}, catalog=${result.catalogVersion}). Distinguish visual observation from interpretation; images do not document motion or code unless explicitly provided.`,
+    `Inspected ${result.items.length} element(s) in view="${result.view}" (status=${result.status}, catalog=${result.catalogVersion}). Distinguish visual observation from interpretation. Stills do not document motion; use view="motion" where frames are available. No source code is provided.`,
     ...lines,
   ].join("\n");
 }
@@ -106,7 +115,7 @@ export function createOpenDesignMcpServer(repository: CatalogRepository): McpSer
     {
       title: "Explore visual UI elements",
       description:
-        "Browse the curated Open Design visual element library. Call with {} for a visual category index with actual counts. Pass kind, viewport, query, or mode='elements' to view a numbered visual contact sheet of up to 6 elements and paginate via nextCursor. Use inspect_elements afterwards to zoom into 1-3 promising IDs at higher resolution or in page context.",
+        "Browse visual inspiration collected from working designers and design communities. Call with {} for a category index, kind='website' for whole sites, or any other kind from the index for interactions, motion, 3D, heroes and components. Search with query. Compare up to six references and paginate via nextCursor. Use inspect_elements for a closer still, motion frames, full pages and readable slices. References are for inspiration: study the idea and build your own version, do not reproduce the work.",
       inputSchema: {
         mode: z
           .enum(EXPLORE_MODES)
@@ -165,12 +174,14 @@ export function createOpenDesignMcpServer(repository: CatalogRepository): McpSer
               browseResult.mode === "index" && item.kindCount !== undefined
                 ? `${item.kind} (${item.kindCount})`
                 : item.id;
-            const sublabel = `${item.width}x${item.height} · ${item.viewport}`;
+            const preview = (item.kind === "website" || item.kind === "interface") && item.height > 1400;
+            const sublabel = `${preview ? "Top · " : ""}${item.width}x${item.height} · ${item.viewport}`;
             return {
               number: item.number,
               id: item.id,
               label,
               sublabel,
+              ...(preview && { top: { width: item.width, height: item.viewport === "mobile" ? 844 : 1000 } }),
               filePath: repository.resolveAssetPath(rec.cropPath),
             };
           }),
@@ -227,14 +238,15 @@ export function createOpenDesignMcpServer(repository: CatalogRepository): McpSer
     {
       title: "Inspect selected visual elements",
       description:
-        "Inspect 1 to 3 chosen element IDs from explore_elements in higher resolution (view='crop') or highlighted on their original page without occlusion (view='context'). Returns separate image blocks preceded by each element's ID and metadata.",
+        "Inspect 1-3 references. Use crop for the still or a complete website, motion for a time-ordered sheet of frames from the original recording (when motion frames are listed), context for a highlighted detail. Follow page and details IDs in either direction. For long pages read sliceCount then request individual slices.",
       inputSchema: {
         ids: z
           .array(z.string())
           .describe("1 to 3 unique stable element IDs in desired display order"),
         view: z
           .enum(INSPECT_VIEWS)
-          .describe("'crop' for the isolated element or 'context' for marked full-page placement"),
+          .describe("'crop' for a still, full page or detail; 'motion' for time-ordered frames; 'context' for marked placement"),
+        slice: z.number().int().positive().optional().describe("Website or interface crop: 1-based vertical segment, 1000 pixels high except the last. Omit for overview."),
         images: z
           .boolean()
           .optional()

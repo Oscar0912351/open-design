@@ -19,6 +19,13 @@ in the public sample gallery does not generate MCP requests.
 `npm run demo` is a separate MCP-only fixture server for the blind vision
 protocol. It does not use account keys or serve the console.
 
+## Collection
+
+Open Design provides a ready-to-browse collection. Visitors and agents
+do not need to upload, crop, tag or approve anything. The public library
+and authenticated MCP use the same published collection. The private
+archive is separate and never included in the build.
+
 ## Central mode
 
 `npm start` requires `OPEN_DESIGN_ORIGIN=https://design.ossidev.dk`.
@@ -65,7 +72,28 @@ do not restart the old stack on the same port. Postgres and assets stay intact.
 Back up the `open_design_console` Docker volume separately: it holds the new
 SQLite database, shared across releases. Rollback does not undo data changes.
 
-## Checks
+## Websites and private review
+
+`npm run preview` and Central mode use `fixtures/pages.json` and
+`fixtures/library/`. These contain published third-party work: stills,
+frames from the original recordings, page captures and pixel crops. Nothing
+is generated or drawn in-house. Everything is `rights: reference`
+(inspiration only, not licensed for reuse). See `web/public/credits.txt`
+for makers and original sources.
+The Docker image excludes the synthetic blind-test manifest and its images.
+Browse `kind: "website"` or any kind from the index with `explore_elements`.
+Inspect `view: "crop"` for the still or a complete composition, and
+`view: "motion"` for six to nine time-ordered frames when `motionFrames`
+is listed. Use `slice` from 1 through `sliceCount` for readable sections. A website can have zero details.
+Follow `details[].id` or `page.id` with the same inspection tool. The blind
+test demo keeps its separate, unchanged 15-item manifest.
+
+For the private, local review set only, run `npm run archive` and open
+`http://127.0.0.1:18975/#archive`. Requires `.local/archive-review/candidates.json`
+and its images on this machine. Never proxy this preview. No archive images
+are bundled, mounted in Central mode, or passed to the MCP repository.
+
+## Verification
 
 `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
 The Central contract tests use a local provider double; no production calls.

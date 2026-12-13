@@ -422,8 +422,31 @@ main.wrap {
 main.wrap h1 {
   font-size: 44px;
 }
+.library-note {
+  margin: 10px 0 28px;
+  color: var(--muted);
+}
+.scope {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 0;
+  gap: clamp(16px, 3vw, 38px);
+  border-bottom: 1px solid var(--line);
+}
+.scope button {
+  padding: 12px 0;
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
+}
+.scope button[aria-pressed="true"] {
+  border-color: currentColor;
+}
+.scope small {
+  color: var(--muted);
+  font-weight: 400;
+}
 .filters {
-  margin: 34px 0 18px;
+  margin: 22px 0 12px;
 }
 .filters label,
 select {
@@ -587,6 +610,62 @@ dialog p {
 .compare .frame img {
   max-height: 96%;
   max-width: 97%;
+}
+.tile .website {
+  aspect-ratio: 1.55;
+  padding: 0;
+  border: 1px solid var(--line);
+}
+.tile .website img,
+.compare .reading img {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  top: 0;
+  left: 0;
+}
+.tile .website.device-mobile img {
+  width: 52%;
+  left: 24%;
+}
+@media (max-width: 500px) {
+  .scope { gap: 0; justify-content: space-between; font-size: 13px; }
+  .scope small { display: block; }
+}
+.compare .website {
+  height: min(56dvh, 620px);
+  padding: 0;
+}
+.compare .reading {
+  display: block;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+}
+.reading [role="status"] {
+  position: absolute;
+  inset: 45% 0 auto;
+  text-align: center;
+}
+.related-list,
+.related {
+  margin-top: 16px;
+}
+.related {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  color: var(--accent);
+}
+.related-list .related {
+  margin-top: 6px;
+}
+.related:hover:not(:disabled) {
+  text-decoration: underline;
 }
 dl div {
   display: flex;
@@ -781,4 +860,25 @@ dd {
   * {
     transition: none !important;
   }
+}
+.tile .frame:not(.website) {
+  padding: 0;
+  background: #0d0e10;
+}
+.tile .frame:not(.website) img {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  box-shadow: none;
+}
+.compare .frame:not(.website) {
+  height: min(56dvh, 620px);
+  background: #0d0e10;
+}
+.btn.more {
+  display: flex;
+  margin: 40px auto 0;
 }

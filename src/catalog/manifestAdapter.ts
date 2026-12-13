@@ -39,11 +39,23 @@ export class ManifestCatalogRepository implements CatalogRepository {
       if (item.contextPath && !item.contextRect) {
         throw new Error(`Element ${item.id} has contextPath without contextRect`);
       }
+      if (Boolean(item.motionPath) !== Boolean(item.motionFrames)) {
+        throw new Error(`Element ${item.id} must set motionPath and motionFrames together`);
+      }
       if (item.usage === "inspiration" && item.componentRef) {
         throw new Error(`Inspiration element ${item.id} must not expose componentRef`);
       }
     }
 
+    const pages = new Map(parsed.items.filter(item => ["website", "interface"].includes(item.kind)).map(item => [item.id, item]));
+    for (const item of parsed.items) {
+      if (!item.pageId) continue;
+      const page = pages.get(item.pageId);
+      if (!page || pages.has(item.id) || page.source.id !== item.source.id ||
+          (item.contextPath && (item.contextPath !== page.cropPath || !isAllowedForAgent(page)))) {
+        throw new Error(`Invalid page relationship for ${item.id}`);
+      }
+    }
     return new ManifestCatalogRepository(fixturesRoot, parsed.catalogVersion, parsed.items);
   }
 

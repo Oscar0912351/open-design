@@ -33,8 +33,8 @@ describe("Task 03 browseCatalog", () => {
       expect(item.source.origin).toMatch(/^https:\/\//);
       expect(item.source.owner).not.toBe("");
       expect(item.cropPath).toMatch(/^library\//);
-      expect(item.source.rights).toBe("reference");
-      expect(item.usage).toBe("inspiration");
+      expect(item.source.rights).toBe(item.code ? "licensed" : "reference");
+      expect(item.usage).toBe(item.code ? "reusable" : "inspiration");
       await fs.access(catalog.resolveAssetPath(item.cropPath));
       if (item.motionPath) await fs.access(catalog.resolveAssetPath(item.motionPath));
     }

@@ -26,6 +26,105 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("keeps Central's browser identity across verification and later sign-ins", async () => {
+  const app = setup();
+  const device = "ossi_device_id=browser-one";
+  const trust = "ossi_device_trust=trusted-one";
+  const attributes = "; Path=/; Domain=.ossidev.dk; Secure; HttpOnly";
+  const profile = {
+    user: {
+      userId: "admin",
+      username: "admin",
+      isAdmin: true,
+      needsTerms: false,
+      needsUsername: false,
+    },
+  };
+  const central = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      Response.json(
+        { requires2FA: true, pending2FAToken: "local-test" },
+        { headers: { "Set-Cookie": `${device}${attributes}; SameSite=Lax` } },
+      ),
+    )
+    .mockResolvedValueOnce(
+      Response.json(
+        { accessToken: "test-only" },
+        {
+          headers: [
+            [
+              "Set-Cookie",
+              `${trust}${attributes}; SameSite=Strict; Max-Age=600`,
+            ],
+            ["Set-Cookie", `ossi_refresh_token=unrelated${attributes}`],
+          ],
+        },
+      ),
+    )
+    .mockResolvedValueOnce(Response.json(profile))
+    .mockResolvedValueOnce(Response.json({ accessToken: "test-only" }))
+    .mockResolvedValueOnce(Response.json(profile));
+  vi.stubGlobal("fetch", central);
+  async function exchange(cookies: string) {
+    const start = await app.inject({ url: "/api/login/github", headers });
+    const state = new URL(String(start.headers.location)).searchParams.get(
+      "state",
+    );
+    const flow = `__Host-od-flow=${start.cookies[0]?.value}`;
+    const response = await app.inject({
+      url: `/oauth-callback?code=example&state=${state}`,
+      headers: { ...headers, cookie: `${flow}; ${cookies}` },
+    });
+    return { flow, response };
+  }
+  const sentCookies = (index: number) =>
+    new Headers(central.mock.calls[index]?.[1]?.headers).get("cookie");
+  try {
+    const { flow, response } = await exchange("other=ignored");
+    expect(response.headers.location).toBe("/#verify");
+    expect(sentCookies(0)).toBeNull();
+    expect(response.cookies).toContainEqual(
+      expect.objectContaining({
+        name: "ossi_device_id",
+        value: "browser-one",
+        domain: ".ossidev.dk",
+      }),
+    );
+    const verified = await app.inject({
+      method: "POST",
+      url: "/api/verify",
+      headers: { ...headers, cookie: `${flow}; ${device}` },
+      payload: { code: "123456", trustDevice: true },
+    });
+    expect(verified.statusCode).toBe(200);
+    expect(sentCookies(1)).toBe(device);
+    expect(JSON.parse(String(central.mock.calls[1]?.[1]?.body))).toMatchObject({
+      trustDevice: true,
+    });
+    expect(verified.cookies).toContainEqual(
+      expect.objectContaining({
+        name: "ossi_device_trust",
+        value: "trusted-one",
+        domain: ".ossidev.dk",
+        secure: true,
+        httpOnly: true,
+        sameSite: "Strict",
+        maxAge: 600,
+      }),
+    );
+    expect(verified.cookies.map((c) => c.name)).not.toContain(
+      "ossi_refresh_token",
+    );
+    expect(sentCookies(2)).toBeNull();
+    const again = await exchange(`${device}; other=ignored; ${trust}`);
+    expect(sentCookies(3)).toBe(`${device}; ${trust}`);
+    expect(again.response.headers.location).toBe("/#console");
+  } finally {
+    await app.close();
+  }
+});
+
 async function login(
   app: ReturnType<typeof setup>,
   userId: string,

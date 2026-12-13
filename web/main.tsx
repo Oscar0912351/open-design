@@ -7,6 +7,7 @@ import {
   Bookmark,
   Cable,
   Check,
+  Code,
   Copy,
   Layers,
   Menu,
@@ -250,7 +251,7 @@ function Landing() {
           <h3>Choose what fits</h3>
           <p>
             The agent decides what to adapt. Each reference includes its source
-            and whether it’s inspiration only or approved for reuse.
+            and whether it’s inspiration only or open source with its code.
           </p>
           <a href="#connect" className="btn primary">
             Set up MCP <ArrowRight />
@@ -276,6 +277,7 @@ type Sample = Pick<
   | "page"
   | "details"
   | "motionFrames"
+  | "code"
 > & {
   source: Pick<InspectedElementOk["source"], "title" | "origin" | "rights"> & {
     owner?: string;
@@ -350,6 +352,90 @@ function Preview({
   );
 }
 
+function SourceCode({ item }: { item: Sample }) {
+  const code = item.code;
+  const bundled = !!code?.files?.length;
+  const [files, setFiles] = useState<{ path: string; content: string }[]>();
+  const [failed, fail] = useState(false);
+  const [attempt, retry] = useState(0);
+  const [active, pick] = useState(0);
+  useEffect(() => {
+    if (!bundled) return;
+    const abort = new AbortController();
+    void fetch(`/api/samples/${item.id}/code`, { signal: abort.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Source unavailable");
+        setFiles(((await response.json()) as { files: { path: string; content: string }[] }).files);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) fail(true);
+      });
+    return () => {
+      abort.abort();
+    };
+  }, [item.id, bundled, attempt]);
+  if (!code) return null;
+  const file = files?.[active];
+  return (
+    <div className="source">
+      <p>
+        Published by {item.source.owner ?? item.source.title} under{" "}
+        <a href={code.licenseUrl} target="_blank" rel="noreferrer">
+          {code.license}
+        </a>
+        {code.stack ? `. ${code.stack}.` : "."} Keep the licence notice when you use it.
+      </p>
+      {code.install && <Snippet label="Install" text={code.install} />}
+      {!!code.dependencies?.length && (
+        <p className="deps">Needs {code.dependencies.join(", ")}</p>
+      )}
+      {!bundled && (
+        <p>
+          This licence does not allow the source to be passed on, so it is not
+          stored here. Install it with the command above or read it at the
+          maker’s registry.
+        </p>
+      )}
+      {bundled && failed && (
+        <p role="alert">
+          Couldn’t load the source.{" "}
+          <button
+            className="link"
+            onClick={() => {
+              fail(false);
+              retry(attempt + 1);
+            }}
+          >
+            Try again
+          </button>
+        </p>
+      )}
+      {bundled && !failed && !files && <p role="status">Loading source…</p>}
+      {files && files.length > 1 && (
+        <select
+          aria-label="Source file"
+          value={active}
+          onChange={(e) => {
+            pick(Number(e.target.value));
+          }}
+        >
+          {files.map((f, index) => (
+            <option key={f.path} value={index}>
+              {f.path}
+            </option>
+          ))}
+        </select>
+      )}
+      {file && <Snippet key={file.path} label={file.path} text={file.content} code />}
+      {code.sourceUrl && (
+        <a className="btn" href={code.sourceUrl} target="_blank" rel="noreferrer">
+          Open at source <ArrowUpRight />
+        </a>
+      )}
+    </div>
+  );
+}
+
 function Inspection({
   item,
   open,
@@ -359,47 +445,55 @@ function Inspection({
 }) {
   const [context, set] = useState(false);
   const [motion, play] = useState(false);
+  const [source, showSource] = useState(false);
   const website = group(item) !== "Elements";
   const [reading, read] = useState(website && item.height > 1400);
   return (
     <article>
       <h3>{item.title}</h3>
-      <Preview
-        key={`${String(context)}-${String(reading)}-${String(motion)}`}
-        item={item}
-        context={context}
-        reading={reading && !motion}
-        motion={motion}
-      />
+      {source ? (
+        <SourceCode item={item} />
+      ) : (
+        <Preview
+          key={`${String(context)}-${String(reading)}-${String(motion)}`}
+          item={item}
+          context={context}
+          reading={reading && !motion}
+          motion={motion}
+        />
+      )}
       <div className="tabs">
         {website && item.height > 1400 ? (
           <>
             <button
-              aria-pressed={reading && !motion}
+              aria-pressed={reading && !motion && !source}
               onClick={() => {
                 read(true);
                 play(false);
+                showSource(false);
               }}
             >
               Scroll page
             </button>
             <button
-              aria-pressed={!reading && !motion}
+              aria-pressed={!reading && !motion && !source}
               onClick={() => {
                 read(false);
                 play(false);
+                showSource(false);
               }}
             >
               Overview
             </button>
           </>
         ) : (
-          (item.contextAvailable || !!item.motionFrames) && (
+          (item.contextAvailable || !!item.motionFrames || !!item.code) && (
             <button
-              aria-pressed={!context && !motion}
+              aria-pressed={!context && !motion && !source}
               onClick={() => {
                 set(false);
                 play(false);
+                showSource(false);
               }}
             >
               Still
@@ -408,10 +502,11 @@ function Inspection({
         )}
         {item.contextAvailable && (
           <button
-            aria-pressed={context}
+            aria-pressed={context && !source}
             onClick={() => {
               set(true);
               play(false);
+              showSource(false);
             }}
           >
             Page context
@@ -419,23 +514,36 @@ function Inspection({
         )}
         {!!item.motionFrames && (
           <button
-            aria-pressed={motion}
+            aria-pressed={motion && !source}
             onClick={() => {
               play(true);
               set(false);
+              showSource(false);
             }}
           >
             Motion · {item.motionFrames} frames
           </button>
         )}
-        <a
-          className="btn"
-          href={imageUrl(item, context, motion)}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Full size <ArrowUpRight />
-        </a>
+        {item.code && (
+          <button
+            aria-pressed={source}
+            onClick={() => {
+              showSource(true);
+            }}
+          >
+            Code · {item.code.license}
+          </button>
+        )}
+        {!source && (
+          <a
+            className="btn"
+            href={imageUrl(item, context, motion)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Full size <ArrowUpRight />
+          </a>
+        )}
       </div>
       {item.page && (
         <button
@@ -505,7 +613,9 @@ function Inspection({
           Usage:
             item.usage === "inspiration"
               ? "Inspiration only"
-              : `Reusable · ${item.componentRef ?? ""}`,
+              : item.code
+                ? `Code under ${item.code.license}`
+                : `Reusable · ${item.componentRef ?? ""}`,
         }).map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
@@ -527,6 +637,7 @@ function Library({ archive }: { archive: boolean }) {
   const [device, selectDevice] = useState("");
   const [query, search] = useState("");
   const [savedOnly, toggle] = useState(false);
+  const [codeOnly, onlyCode] = useState(false);
   const [saved, save] = useState<string[]>([]);
   const [storageError, warn] = useState(false);
   const [selection, select] = useState<Sample[]>([]);
@@ -602,6 +713,7 @@ function Library({ archive }: { archive: boolean }) {
       (!kind || x.kind === kind) &&
       (!device || x.viewport === device) &&
       (!savedOnly || saved.includes(x.id)) &&
+      (!codeOnly || !!x.code) &&
       [x.id, x.title, x.kind, x.alt, x.observation, x.source.title, ...x.tags]
         .join(" ")
         .toLowerCase()
@@ -629,7 +741,7 @@ function Library({ archive }: { archive: boolean }) {
       <p className="library-note">
         {archive
           ? "Local review only. These references are not shared with agents or published."
-          : "Interactions, motion, 3D, heroes and whole websites by working designers. Every reference credits its maker."}
+          : "Interactions, motion, 3D, heroes and whole websites by working designers. Every reference credits its maker, and open-source components come with their code."}
       </p>
       <div className="scope">
         {(archive ? ["All", "Websites", "Elements"] : ["All", "Websites", "Interfaces", "Elements"])
@@ -688,6 +800,17 @@ function Library({ archive }: { archive: boolean }) {
             </option>
           ))}
         </select>
+        {items.some((x) => x.code) && (
+          <button
+            className="btn"
+            aria-pressed={codeOnly}
+            onClick={() => {
+              onlyCode(!codeOnly);
+            }}
+          >
+            <Code /> With code ({items.filter((x) => x.code).length})
+          </button>
+        )}
       </div>
       <div className="tabs">
         {scope === "Elements" &&
@@ -722,6 +845,7 @@ function Library({ archive }: { archive: boolean }) {
               search("");
               selectDevice("");
               toggle(false);
+              onlyCode(false);
             }}
           >
             Show all references
@@ -735,6 +859,11 @@ function Library({ archive }: { archive: boolean }) {
             <article key={x.id}>
               <div className="tile">
                 <Preview item={x} cover />
+                {x.code && (
+                  <span className="has-code">
+                    <Code /> Code
+                  </span>
+                )}
                 <button
                   aria-label={`Inspect ${x.title}`}
                   onClick={() => {

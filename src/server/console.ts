@@ -26,18 +26,42 @@ type Flow = {
 };
 type Options = { origin: string; usage: Usage; preview?: boolean };
 
-async function centralRequest(path: string, body?: object, token?: string) {
+async function centralRequest(path: string, init: RequestInit) {
   const response = await fetch(`${central}/${path}`, {
-    method: body ? "POST" : "GET",
+    ...init,
     redirect: "error",
     signal: AbortSignal.timeout(10000),
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
   });
   if (!response.ok) throw new Error("Central rejected request");
+  return response;
+}
+
+const deviceCookie = /^ossi_device_(?:id|trust)=/;
+
+async function centralLogin(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  path: "oauth/exchange" | "2fa/challenge",
+  body: object,
+) {
+  // Keep duplicate device cookies for Central to resolve, but never proxy sessions.
+  const cookie = req.headers.cookie
+    ?.split(";")
+    .map((pair) => pair.trim())
+    .filter((pair) => deviceCookie.test(pair))
+    .join("; ");
+  const response = await centralRequest(path, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(cookie ? { Cookie: cookie } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  // Central sets the browser ID even on a pending challenge. Preserve its scope.
+  for (const header of response.headers.getSetCookie()) {
+    if (deviceCookie.test(header)) reply.header("Set-Cookie", header);
+  }
   return await response.json();
 }
 
@@ -90,9 +114,10 @@ export async function consoleRoutes(
     const { accessToken } = z
       .object({ accessToken: z.string().min(1) })
       .parse(data);
-    const { user } = profile.parse(
-      await centralRequest("me", undefined, accessToken),
-    );
+    const response = await centralRequest("me", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    const { user } = profile.parse(await response.json());
     signIn(req, reply, { id: user.userId, name: user.username });
   }
   app.addHook("onRequest", async (req, reply) => {
@@ -157,7 +182,7 @@ export async function consoleRoutes(
       )
         return reply.redirect("/#login-error");
       try {
-        const result = await centralRequest("oauth/exchange", {
+        const result = await centralLogin(req, reply, "oauth/exchange", {
           code: query.data.code,
           client_id: "ossi-opendesign",
           code_verifier: flow.verifier,
@@ -186,14 +211,18 @@ export async function consoleRoutes(
         const id = req.cookies[fid] ?? "";
         const flow = flows.get(id);
         const body = z
-          .object({ code: z.string().regex(/^\d{6}$/) })
+          .object({
+            code: z.string().regex(/^\d{6}$/),
+            trustDevice: z.boolean().default(false),
+          })
           .safeParse(req.body);
         if (flow?.pending && flow.expires > Date.now() && body.success) {
           try {
-            const data = await centralRequest("2fa/challenge", {
+            const data = await centralLogin(req, reply, "2fa/challenge", {
               app: "open-design",
               pending2FAToken: flow.pending,
               totpCode: body.data.code,
+              trustDevice: body.data.trustDevice,
             });
             flows.delete(id);
             await complete(req, reply, data);

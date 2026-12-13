@@ -9,7 +9,7 @@ export type UsageKind = (typeof USAGE_KINDS)[number];
 export const SOURCE_RIGHTS = ["owned", "licensed", "reference", "internal-only", "unknown"] as const;
 export type SourceRights = (typeof SOURCE_RIGHTS)[number];
 
-export const INSPECT_VIEWS = ["crop", "context", "motion"] as const;
+export const INSPECT_VIEWS = ["crop", "context", "motion", "code"] as const;
 export type InspectView = (typeof INSPECT_VIEWS)[number];
 
 export const EXPLORE_MODES = ["index", "elements"] as const;
@@ -34,6 +34,29 @@ export const sourceSchema = z.object({
 });
 export type CatalogSource = z.infer<typeof sourceSchema>;
 
+export const codeFileSchema = z.object({
+  path: z.string().min(1),
+  bytes: z.number().int().min(1),
+});
+
+/**
+ * Published source for a reference. `path` points at a bundled JSON file and is
+ * only set when the licence allows redistribution; otherwise agents follow
+ * `install` or `sourceUrl` to the maker's own registry.
+ */
+export const codeSchema = z.object({
+  license: z.string().min(1),
+  licenseUrl: z.string().min(1),
+  repository: z.string().min(1).optional(),
+  install: z.string().min(1).optional(),
+  sourceUrl: z.string().min(1).optional(),
+  stack: z.string().min(1).optional(),
+  dependencies: z.array(z.string().min(1)).optional(),
+  path: z.string().min(1).optional(),
+  files: z.array(codeFileSchema).min(1).optional(),
+});
+export type CatalogCode = z.infer<typeof codeSchema>;
+
 export const catalogElementRecordSchema = z.object({
   id: z.string().min(1).regex(/^[a-z0-9][a-z0-9-]*$/),
   revision: z.number().int().min(1),
@@ -55,6 +78,7 @@ export const catalogElementRecordSchema = z.object({
   contextRect: pixelRectSchema.optional(),
   motionPath: z.string().min(1).optional(),
   motionFrames: z.number().int().min(2).optional(),
+  code: codeSchema.optional(),
 });
 export type CatalogElementRecord = z.infer<typeof catalogElementRecordSchema>;
 
@@ -82,6 +106,7 @@ export const exploreInputSchema = z
       .min(1, "query must not be empty when provided")
       .max(120, "query must be at most 120 characters")
       .optional(),
+    code: z.boolean().optional(),
     cursor: z.string().min(1).optional(),
     limit: z
       .number()
@@ -104,6 +129,7 @@ export const inspectInputSchema = z
       .refine((ids) => new Set(ids).size === ids.length, "ids must be unique"),
     view: z.enum(INSPECT_VIEWS),
     slice: z.number().int().positive().optional(),
+    file: z.string().trim().min(1).max(300).optional(),
     images: z.boolean().optional(),
   })
   .strict();
@@ -127,6 +153,7 @@ export interface ExploreItemSummary {
   alt: string;
   usage: UsageKind;
   motionFrames?: number;
+  code?: { license: string; files: number };
   kindCount?: number;
 }
 
@@ -174,6 +201,7 @@ export interface InspectedElementOk {
   view: InspectView;
   contextAvailable: boolean;
   motionFrames?: number;
+  code?: Omit<CatalogCode, "path">;
   page?: { id: string; title: string };
   details?: { id: string; title: string; kind: string }[];
   sliceCount?: number;
@@ -183,7 +211,7 @@ export interface InspectedElementOk {
 }
 
 export interface InspectedElementIssue {
-  status: "unavailable" | "context_unavailable" | "motion_unavailable";
+  status: "unavailable" | "context_unavailable" | "motion_unavailable" | "code_unavailable";
   id: string;
   message: string;
   revision?: number;
@@ -201,12 +229,25 @@ export interface RenderedImageAsset {
   base64Bytes: number;
 }
 
+export interface CodeFile {
+  path: string;
+  content: string;
+}
+
+export interface CodeDelivery {
+  id: string;
+  files: CodeFile[];
+  /** Files left out of this response; request them one at a time with `file`. */
+  omitted: { path: string; bytes: number }[];
+}
+
 export interface InspectResult {
   status: "ok" | "partial" | "unavailable" | "invalid_input" | "request_fewer";
   view: InspectView;
   catalogVersion: string;
   items: InspectedElementEntry[];
   images: RenderedImageAsset[];
+  code?: CodeDelivery[];
   imageStatus: ImageDeliveryStatus;
   totalBase64Bytes: number;
   errors?: FieldError[];

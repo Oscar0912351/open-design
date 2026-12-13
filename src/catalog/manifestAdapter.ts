@@ -42,6 +42,9 @@ export class ManifestCatalogRepository implements CatalogRepository {
       if (Boolean(item.motionPath) !== Boolean(item.motionFrames)) {
         throw new Error(`Element ${item.id} must set motionPath and motionFrames together`);
       }
+      if (Boolean(item.code?.path) !== Boolean(item.code?.files)) {
+        throw new Error(`Element ${item.id} must set code.path and code.files together`);
+      }
       if (item.usage === "inspiration" && item.componentRef) {
         throw new Error(`Inspiration element ${item.id} must not expose componentRef`);
       }

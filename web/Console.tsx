@@ -206,6 +206,7 @@ export function Console({ page, Dialog }: Props) {
   const [filter, choose] = useState("");
   const [cursors, paginate] = useState<number[]>([]);
   const [code, setCode] = useState("");
+  const [trustDevice, setTrustDevice] = useState(true);
   const requests = page === "#requests";
   const keys = page === "#keys";
   const before = cursors.at(-1);
@@ -333,7 +334,7 @@ export function Console({ page, Dialog }: Props) {
               onSubmit={(e) => {
                 e.preventDefault();
                 void act(async () => {
-                  await api("verify", "POST", { code });
+                  await api("verify", "POST", { code, trustDevice });
                   setCode("");
                   location.hash = "console";
                 });
@@ -351,6 +352,15 @@ export function Console({ page, Dialog }: Props) {
                     setCode(e.target.value);
                   }}
                 />
+              </label>
+              <label className="remember">
+                <input
+                  type="checkbox"
+                  checked={trustDevice}
+                  disabled={busy}
+                  onChange={(e) => setTrustDevice(e.target.checked)}
+                />
+                Remember this browser across OSSI apps
               </label>
               <button
                 className="btn primary"

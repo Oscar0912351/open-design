@@ -1,6 +1,11 @@
+import fs from "node:fs/promises";
+import { z } from "zod";
 import {
   inspectInputSchema,
+  type CatalogCode,
   type CatalogElementRecord,
+  type CodeDelivery,
+  type CodeFile,
   type CatalogRepository,
   type FieldError,
   type InspectedElementEntry,
@@ -10,6 +15,37 @@ import {
 } from "./contract.js";
 import { renderContextView } from "../media/context.js";
 import { MAX_CALL_BASE64_BYTES, renderCropDetail } from "../media/crop.js";
+
+/** Characters of source returned by one call, shared between the requested ids. */
+export const CODE_BUDGET_CHARS = 60_000;
+/** Ceiling for one file requested by name. */
+export const CODE_FILE_LIMIT_CHARS = 200_000;
+
+const codeBundleSchema = z.object({
+  files: z.array(z.object({ path: z.string().min(1), content: z.string() })).min(1),
+});
+
+/** Reads the bundled source of a reference. Empty when its licence only allows a pointer to the maker's registry. */
+export async function readCodeBundle(
+  repository: CatalogRepository,
+  record: CatalogElementRecord,
+): Promise<CodeFile[]> {
+  if (!record.code?.path) return [];
+  const raw = await fs.readFile(repository.resolveAssetPath(record.code.path), "utf8");
+  return codeBundleSchema.parse(JSON.parse(raw)).files;
+}
+
+function publicCode(code: CatalogCode): Omit<CatalogCode, "path"> {
+  return Object.fromEntries(Object.entries(code).filter(([key]) => key !== "path")) as Omit<CatalogCode, "path">;
+}
+
+function clipFile(file: CodeFile, limit: number): CodeFile {
+  if (file.content.length <= limit) return file;
+  return {
+    path: file.path,
+    content: `${file.content.slice(0, limit)}\n/* Open Design: cut after ${limit} of ${file.content.length} characters. Request this file alone with file="${file.path}", or read it at the source. */\n`,
+  };
+}
 
 function toFieldErrors(issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }>): FieldError[] {
   return issues.map((issue) => ({
@@ -38,7 +74,20 @@ export async function inspectElements(
     };
   }
 
-  const { ids, view, slice } = parsed.data;
+  const { ids, view, slice, file } = parsed.data;
+  if (file !== undefined && view !== "code") {
+    return {
+      status: "invalid_input",
+      view,
+      catalogVersion: repository.catalogVersion,
+      items: [],
+      images: [],
+      imageStatus: "none",
+      totalBase64Bytes: 0,
+      errors: [{ field: "file", message: "file is only valid with view 'code'" }],
+      message: "Invalid inspect_elements parameters.",
+    };
+  }
   const sliceHeight = 1000;
   const includeImages = parsed.data.images ?? true;
   const maxTotalBudget = options?.maxTotalBase64Bytes ?? MAX_CALL_BASE64_BYTES;
@@ -91,6 +140,17 @@ export async function inspectElements(
       continue;
     }
 
+    if (view === "code" && !record.code) {
+      entries.push({
+        status: "code_unavailable",
+        id: record.id,
+        revision: record.revision,
+        title: record.title,
+        message: `No source code is published for '${record.id}'. It is a visual reference only; build your own implementation from what you see.`,
+      });
+      continue;
+    }
+
     const okEntry: InspectedElementOk = {
       status: "ok",
       id: record.id,
@@ -118,6 +178,7 @@ export async function inspectElements(
       view,
       contextAvailable,
       ...(record.motionFrames ? { motionFrames: record.motionFrames } : {}),
+      ...(record.code ? { code: publicCode(record.code) } : {}),
       ...(page ? { page: { id: page.id, title: page.title } } : {}),
       ...(website ? {
         sliceCount,
@@ -143,6 +204,58 @@ export async function inspectElements(
       imageStatus: "none",
       totalBase64Bytes: 0,
       message: "None of the requested elements could be rendered for this view.",
+    };
+  }
+
+  if (view === "code") {
+    const perElement = Math.floor(CODE_BUDGET_CHARS / renderQueue.length);
+    const code: CodeDelivery[] = [];
+    for (const item of renderQueue) {
+      const all = await readCodeBundle(repository, item.record);
+      if (file !== undefined) {
+        const wanted = all.find((f) => f.path === file) ?? all.find((f) => f.path.endsWith(`/${file}`));
+        if (!wanted) {
+          entries[item.entryIndex] = {
+            status: "code_unavailable",
+            id: item.record.id,
+            revision: item.record.revision,
+            title: item.record.title,
+            message: all.length
+              ? `'${item.record.id}' has no file '${file}'. Files: ${all.map((f) => f.path).join(", ")}.`
+              : `The source of '${item.record.id}' is not bundled. Use its install command or source URL.`,
+          };
+          continue;
+        }
+        code.push({ id: item.record.id, files: [clipFile(wanted, CODE_FILE_LIMIT_CHARS)], omitted: [] });
+        continue;
+      }
+      const files: CodeFile[] = [];
+      const omitted: CodeDelivery["omitted"] = [];
+      let used = 0;
+      for (const f of all) {
+        if (files.length === 0) {
+          const first = clipFile(f, perElement);
+          files.push(first);
+          used += first.content.length;
+        } else if (used + f.content.length <= perElement) {
+          files.push(f);
+          used += f.content.length;
+        } else {
+          omitted.push({ path: f.path, bytes: f.content.length });
+        }
+      }
+      code.push({ id: item.record.id, files, omitted });
+    }
+    const issues = entries.some((entry) => entry.status !== "ok");
+    return {
+      status: code.length === 0 ? "unavailable" : issues ? "partial" : "ok",
+      view,
+      catalogVersion: repository.catalogVersion,
+      items: entries,
+      images: [],
+      code,
+      imageStatus: "none",
+      totalBase64Bytes: 0,
     };
   }
 

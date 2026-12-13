@@ -32,7 +32,10 @@ archive is separate and never included in the build.
 The process binds to loopback; HTTPS termination must preserve the original
 Host header. Central owns the `/oauth-callback` registration for `open-design`
 (`ossi-opendesign`). Login uses PKCE, state, Central 2FA when requested,
-and an authenticated Central profile check. Only admins with a complete
+and an authenticated Central profile check. Exchange and verification relay
+only Central's `ossi_device_id` and `ossi_device_trust` cookies. Central decides
+whether to challenge a returning browser. Uncheck "Remember this browser
+across OSSI apps" on shared devices. Only admins with a complete
 profile and current terms can sign in. Local sessions last 15 minutes and
 are lost on restart. Logging out of Open Design does not revoke agent keys.
 
@@ -77,14 +80,27 @@ SQLite database, shared across releases. Rollback does not undo data changes.
 `npm run preview` and Central mode use `fixtures/pages.json` and
 `fixtures/library/`. These contain published third-party work: stills,
 frames from the original recordings, page captures and pixel crops. Nothing
-is generated or drawn in-house. Everything is `rights: reference`
+is generated or drawn in-house. References without code are `rights: reference`
 (inspiration only, not licensed for reuse). See `web/public/credits.txt`
 for makers and original sources.
+
+Open-source components carry a `code` block and are `rights: licensed`,
+`usage: reusable`. Under MIT the source files are bundled in
+`fixtures/library/code/<id>.json` and returned by `inspect_elements` with
+`view: "code"` (about 60,000 characters per call; `file` fetches one file
+left out). Where the licence forbids passing the code on (React Bits,
+MIT + Commons Clause) only the maker's install command and registry URL are
+stored. `explore_elements` with `code: true` lists only references with
+code. Never bundle paid or Pro source.
+
+Landing pages (`lp-*`) are captured from the live site as stitched
+1440 × 900 viewports, stored 1080 wide as AVIF, with the hero as a linked
+detail. Fixed bars and cookie banners are hidden after the first viewport.
 The Docker image excludes the synthetic blind-test manifest and its images.
 Browse `kind: "website"` or any kind from the index with `explore_elements`.
-Inspect `view: "crop"` for the still or a complete composition, and
+Inspect `view: "crop"` for the still or a complete composition,
 `view: "motion"` for six to nine time-ordered frames when `motionFrames`
-is listed. Use `slice` from 1 through `sliceCount` for readable sections. A website can have zero details.
+is listed, and `view: "code"` when a code licence is listed. Use `slice` from 1 through `sliceCount` for readable sections. A website can have zero details.
 Follow `details[].id` or `page.id` with the same inspection tool. The blind
 test demo keeps its separate, unchanged 15-item manifest.
 

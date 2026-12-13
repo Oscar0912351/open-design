@@ -29,12 +29,13 @@ function formatExploreText(result: ExploreCatalogResult): string {
 
   const header =
     result.mode === "index"
-      ? `Open Design visual index (${result.total} kinds, catalog ${result.catalogVersion}). Call explore_elements({ kind: "<slug>" }) to browse a category, or explore_elements({ mode: "elements" }) to browse all elements.`
-      : `Open Design elements (${result.items.length} of ${result.total} shown, catalog ${result.catalogVersion}). Call inspect_elements({ ids: ["..."], view: "crop" | "motion" | "context" }) to look closely at 1-3 items; view "motion" works where motion frames are listed.`;
+      ? `Open Design visual index (${result.total} kinds, catalog ${result.catalogVersion}). Call explore_elements({ kind: "<slug>" }) to browse a category, explore_elements({ mode: "elements" }) to browse all elements, or add code: true to see only references that ship source code.`
+      : `Open Design elements (${result.items.length} of ${result.total} shown, catalog ${result.catalogVersion}). Call inspect_elements({ ids: ["..."], view: "crop" | "motion" | "context" | "code" }) to look closely at 1-3 items; view "motion" works where motion frames are listed and view "code" where a code licence is listed.`;
 
   const lines = result.items.map((item) => {
     const countSuffix = item.kindCount !== undefined ? ` (${item.kindCount} items)` : "";
-    return `${item.number}. ${item.id} (rev ${item.revision}) | ${item.kind}${countSuffix} | "${item.title}" | ${item.viewport} ${item.width}x${item.height} | ${item.usage}${result.mode === "elements" && item.motionFrames ? ` | motion ${item.motionFrames} frames` : ""}`;
+    const code = result.mode === "elements" && item.code ? ` | code ${item.code.license}` : "";
+    return `${item.number}. ${item.id} (rev ${item.revision}) | ${item.kind}${countSuffix} | "${item.title}" | ${item.viewport} ${item.width}x${item.height} | ${item.usage}${result.mode === "elements" && item.motionFrames ? ` | motion ${item.motionFrames} frames` : ""}${code}`;
   });
 
   const footer = result.nextCursor
@@ -74,7 +75,17 @@ function formatInspectSummary(result: InspectResult): string {
       entry.motionFrames
         ? `motion=${entry.motionFrames} frames (view='motion'; time runs left to right, then top to bottom)`
         : "motion=unavailable",
+      entry.code
+        ? `code=${entry.code.license}${entry.code.files ? ` (view='code', ${entry.code.files.length} file${entry.code.files.length === 1 ? "" : "s"})` : " (not bundled; use install or source)"}`
+        : "code=unavailable",
     ];
+    if (entry.code?.install) parts.push(`install: ${entry.code.install}`);
+    if (entry.code && result.view === "code") {
+      if (entry.code.stack) parts.push(`stack: ${entry.code.stack}`);
+      if (entry.code.dependencies?.length) parts.push(`dependencies: ${entry.code.dependencies.join(", ")}`);
+      if (entry.code.sourceUrl) parts.push(`source: ${entry.code.sourceUrl}`);
+      parts.push(`licence: ${entry.code.license} · ${entry.code.licenseUrl}`);
+    }
     if (entry.page) parts.push(`Full reference: ${entry.page.title} (${entry.page.id})`);
     if (entry.source.rights === "licensed" || entry.source.rights === "reference") parts.push(`Source: ${entry.source.owner} · ${entry.source.origin}`);
     if (entry.sliceCount) {
@@ -92,7 +103,7 @@ function formatInspectSummary(result: InspectResult): string {
   });
 
   return [
-    `Inspected ${result.items.length} element(s) in view="${result.view}" (status=${result.status}, catalog=${result.catalogVersion}). Distinguish visual observation from interpretation. Stills do not document motion; use view="motion" where frames are available. No source code is provided.`,
+    `Inspected ${result.items.length} element(s) in view="${result.view}" (status=${result.status}, catalog=${result.catalogVersion}). Distinguish visual observation from interpretation. Stills do not document motion; use view="motion" where frames are available. ${result.view === "code" ? "Source is the maker's published code under the licence stated per item: keep the licence notice, adapt it to the project, and combine ideas instead of pasting a whole design." : "Source code exists only where an item lists code=<licence>; everything else is a visual reference to learn from, not to copy."}`,
     ...lines,
   ].join("\n");
 }
@@ -115,7 +126,7 @@ export function createOpenDesignMcpServer(repository: CatalogRepository): McpSer
     {
       title: "Explore visual UI elements",
       description:
-        "Browse visual inspiration collected from working designers and design communities. Call with {} for a category index, kind='website' for whole sites, or any other kind from the index for interactions, motion, 3D, heroes and components. Search with query. Compare up to six references and paginate via nextCursor. Use inspect_elements for a closer still, motion frames, full pages and readable slices. References are for inspiration: study the idea and build your own version, do not reproduce the work.",
+        "Browse visual inspiration collected from working designers and design communities. Call with {} for a category index, kind='website' for whole sites, or any other kind from the index for interactions, motion, 3D, heroes and components. Search with query. Compare up to six references and paginate via nextCursor. Use inspect_elements for a closer still, motion frames, full pages, readable slices and, where a code licence is listed, the published source. Set code=true to list only references with source. References are for inspiration: study the idea and build your own version, do not reproduce the work.",
       inputSchema: {
         mode: z
           .enum(EXPLORE_MODES)
@@ -133,6 +144,10 @@ export function createOpenDesignMcpServer(repository: CatalogRepository): McpSer
           .string()
           .optional()
           .describe("Optional search across title, kind, tags, and observation (max 120 chars)"),
+        code: z
+          .boolean()
+          .optional()
+          .describe("true to list only references that ship source code or an install command"),
         cursor: z
           .string()
           .optional()
@@ -238,15 +253,16 @@ export function createOpenDesignMcpServer(repository: CatalogRepository): McpSer
     {
       title: "Inspect selected visual elements",
       description:
-        "Inspect 1-3 references. Use crop for the still or a complete website, motion for a time-ordered sheet of frames from the original recording (when motion frames are listed), context for a highlighted detail. Follow page and details IDs in either direction. For long pages read sliceCount then request individual slices.",
+        "Inspect 1-3 references. Use crop for the still or a complete website, motion for a time-ordered sheet of frames from the original recording (when motion frames are listed), context for a highlighted detail, code for the maker's published source and install command (when a code licence is listed). Follow page and details IDs in either direction. For long pages read sliceCount then request individual slices.",
       inputSchema: {
         ids: z
           .array(z.string())
           .describe("1 to 3 unique stable element IDs in desired display order"),
         view: z
           .enum(INSPECT_VIEWS)
-          .describe("'crop' for a still, full page or detail; 'motion' for time-ordered frames; 'context' for marked placement"),
+          .describe("'crop' for a still, full page or detail; 'motion' for time-ordered frames; 'context' for marked placement; 'code' for published source files"),
         slice: z.number().int().positive().optional().describe("Website or interface crop: 1-based vertical segment, 1000 pixels high except the last. Omit for overview."),
+        file: z.string().optional().describe("View 'code' only: return this one file by its listed path, for files left out of the first response."),
         images: z
           .boolean()
           .optional()
@@ -284,6 +300,21 @@ export function createOpenDesignMcpServer(repository: CatalogRepository): McpSer
           data: img.data.toString("base64"),
           mimeType: img.mimeType,
         });
+      }
+
+      for (const delivery of inspectResult.code ?? []) {
+        for (const f of delivery.files) {
+          content.push({
+            type: "text",
+            text: `File ${f.path} for ${delivery.id}:\n\`\`\`\n${f.content}\n\`\`\``,
+          });
+        }
+        if (delivery.omitted.length) {
+          content.push({
+            type: "text",
+            text: `More files for ${delivery.id}, not included to keep this response small. Request one with file="<path>": ${delivery.omitted.map((o) => `${o.path} (${o.bytes} chars)`).join(", ")}`,
+          });
+        }
       }
 
       const structuredContent: Record<string, unknown> = {

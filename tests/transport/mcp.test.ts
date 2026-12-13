@@ -120,7 +120,7 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
         expect((await inspect(withdrawn)).structuredContent).toMatchObject({ status: "unavailable" });
       }
 
-      const moving = records.find(item => item.motionPath);
+      const moving = records.find(item => item.motionPath && !item.code);
       if (!moving) throw new Error("Catalog has no motion reference");
       const motion = await client.callTool({ name: "inspect_elements", arguments: { ids: [moving.id], view: "motion" } });
       expect(motion.structuredContent).toMatchObject({
@@ -133,6 +133,16 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
       expect(sheet.width).toBeGreaterThan(1000);
       const still = await client.callTool({ name: "inspect_elements", arguments: { ids: ["site-linear"], view: "motion" } });
       expect(still.structuredContent).toMatchObject({ status: "unavailable", items: [{ status: "motion_unavailable" }] });
+
+      const listed = await client.callTool({ name: "explore_elements", arguments: { code: true, query: "marquee", images: false } });
+      expect(JSON.stringify(listed.content)).toContain("mu-marquee");
+      expect(JSON.stringify(listed.content)).toContain("code MIT");
+      const source = await client.callTool({ name: "inspect_elements", arguments: { ids: ["mu-marquee"], view: "code" } });
+      expect(source.structuredContent).toMatchObject({ status: "ok", view: "code", items: [{ code: { license: "MIT" } }] });
+      const blocks = (source.content as { type: string; text?: string }[]).map(block => block.text ?? "");
+      expect(extractImages(source.content as { type: string }[])).toHaveLength(0);
+      expect(blocks[0]).toContain("npx shadcn@latest add @magicui/marquee");
+      expect(blocks.some(text => text.startsWith("File components/ui/marquee.tsx for mu-marquee") && text.includes("export function Marquee"))).toBe(true);
     } finally {
       await client.close();
     }

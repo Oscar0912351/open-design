@@ -523,6 +523,61 @@ article small {
   z-index: 1;
   text-decoration: underline;
 }
+.has-code {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 7px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 12px;
+  font-weight: 560;
+  pointer-events: none;
+}
+.has-code svg {
+  width: 13px;
+  height: 13px;
+}
+.source {
+  margin-bottom: 16px;
+}
+.source p {
+  margin: 0 0 14px;
+  color: var(--muted);
+}
+.source p a,
+.source .link {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.source .deps {
+  font-size: 13px;
+  margin-top: -12px;
+}
+.source select {
+  width: 100%;
+  margin-bottom: 10px;
+}
+.source .snippet {
+  margin-bottom: 14px;
+}
+.source .snippet figcaption {
+  overflow-wrap: anywhere;
+}
+.source .snippet .btn {
+  flex: none;
+}
+.source .snippet pre.code {
+  max-height: min(52dvh, 560px);
+  overflow: auto;
+  font-size: 12.5px;
+  line-height: 1.55;
+  tab-size: 2;
+}
 .tile + .row {
   margin-top: 8px;
 }

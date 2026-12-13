@@ -19,6 +19,7 @@ const cursorPayloadSchema = z.object({
   kind: z.string().nullable(),
   viewport: z.enum(["desktop", "mobile", "unknown"]).nullable(),
   query: z.string().nullable(),
+  code: z.boolean().default(false),
   afterKey: z.tuple([z.number().int(), z.string(), z.string()]),
 });
 
@@ -96,9 +97,10 @@ function resolveMode(input: {
   kind?: string | undefined;
   viewport?: Viewport | undefined;
   query?: string | undefined;
+  code?: boolean | undefined;
 }): ExploreMode {
   if (input.mode) return input.mode;
-  if (input.kind || input.viewport || input.query) return "elements";
+  if (input.kind || input.viewport || input.query || input.code) return "elements";
   return "index";
 }
 
@@ -119,6 +121,7 @@ function toSummary(
     alt: record.alt,
     usage: record.usage,
     ...(record.motionFrames ? { motionFrames: record.motionFrames } : {}),
+    ...(record.code ? { code: { license: record.code.license, files: record.code.files?.length ?? 0 } } : {}),
     ...(kindCount !== undefined ? { kindCount } : {}),
   };
 }
@@ -150,8 +153,9 @@ export function browseCatalog(
   const normKind = input.kind ? normalizeText(input.kind) : null;
   const normViewport = input.viewport ?? null;
   const normQuery = input.query ? normalizeText(input.query) : null;
+  const onlyCode = input.code ?? false;
 
-  if (mode === "index" && (normKind || normViewport || normQuery)) {
+  if (mode === "index" && (normKind || normViewport || normQuery || onlyCode)) {
     return {
       status: "invalid_input",
       mode,
@@ -164,7 +168,7 @@ export function browseCatalog(
       errors: [
         {
           field: "mode",
-          message: "mode 'index' cannot be combined with kind, viewport, or query filters; use mode 'elements' or omit mode.",
+          message: "mode 'index' cannot be combined with kind, viewport, query, or code filters; use mode 'elements' or omit mode.",
         },
       ],
       message: "Invalid filter combination for index mode.",
@@ -205,7 +209,8 @@ export function browseCatalog(
       decoded.mode !== mode ||
       decoded.kind !== normKind ||
       decoded.viewport !== normViewport ||
-      decoded.query !== normQuery
+      decoded.query !== normQuery ||
+      decoded.code !== onlyCode
     ) {
       return {
         status: "invalid_input",
@@ -267,6 +272,7 @@ export function browseCatalog(
     for (const rec of allAllowed) {
       if (normKind && rec.kind !== normKind) continue;
       if (normViewport && rec.viewport !== normViewport) continue;
+      if (onlyCode && !rec.code) continue;
 
       if (normQuery) {
         const rank = computeSearchRank(rec, normQuery);
@@ -304,6 +310,7 @@ export function browseCatalog(
           kind: normKind,
           viewport: normViewport,
           query: normQuery,
+          code: onlyCode,
           afterKey: lastEntry.sortKey,
         })
       : null;

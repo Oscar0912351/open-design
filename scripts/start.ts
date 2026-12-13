@@ -8,7 +8,10 @@ import { registerDemoWeb } from "../src/server/web.js";
 
 const preview = process.argv.includes("--preview");
 const port = Number(process.env.PORT ?? 18975);
-const host = "127.0.0.1";
+const host =
+  !preview && process.env.OPEN_DESIGN_CONTAINER === "1"
+    ? "0.0.0.0"
+    : "127.0.0.1";
 const origin = process.env.OPEN_DESIGN_ORIGIN ?? `http://${host}:${port}`;
 if (!preview && origin !== registeredOrigin)
   throw new Error(

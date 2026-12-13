@@ -1,0 +1,7 @@
+*
+!package*.json
+!dist/
+!fixtures/
+fixtures/*
+!fixtures/manifest.json
+!fixtures/visual/

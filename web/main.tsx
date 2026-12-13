@@ -848,48 +848,283 @@ function Library({ archive }: { archive: boolean }) {
   );
 }
 
+function CopyButton({
+  text,
+  label,
+  icon,
+}: {
+  text: string;
+  label: string;
+  icon?: boolean;
+}) {
+  const [state, set] = useState<"" | "copied" | "failed">("");
+  useEffect(() => {
+    if (!state) return;
+    const timer = setTimeout(() => {
+      set("");
+    }, 2400);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [state]);
+  const status =
+    state === "copied"
+      ? "Copied"
+      : state === "failed"
+        ? "Select and copy it manually"
+        : "";
+  return (
+    <button
+      className={icon ? "round" : "btn"}
+      aria-label={icon ? label : undefined}
+      title={icon ? label : undefined}
+      onClick={() => {
+        void navigator.clipboard.writeText(text).then(
+          () => {
+            set("copied");
+          },
+          () => {
+            set("failed");
+          },
+        );
+      }}
+    >
+      {state === "copied" ? <Check /> : <Copy />}
+      {!icon && (status || label)}
+      {icon && (
+        <span className="sr" role="status">
+          {status}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function Snippet({
+  label,
+  text,
+  code,
+}: {
+  label: string;
+  text: string;
+  code?: boolean;
+}) {
+  return (
+    <figure className="snippet">
+      <figcaption>
+        {label}
+        <CopyButton text={text} label="Copy" />
+      </figcaption>
+      <pre tabIndex={0} className={code ? "code" : undefined}>
+        {text}
+      </pre>
+    </figure>
+  );
+}
+
+const clients = ["Devin", "Cursor", "Claude Code", "VS Code", "Other"] as const;
+const checkPrompt =
+  "Use the Open Design MCP server. Call explore_elements to see the visual index, open one category, then call inspect_elements on one reference. Describe what you actually see in the images. If you only receive text, say so.";
+
 function Connect() {
-  const [message, set] = useState("");
+  const [entered, enter] = useState("");
+  const [client, choose] = useState<(typeof clients)[number]>("Devin");
   const url = location.origin + "/mcp";
+  const pasted = entered.trim().replace(/^Bearer\s+/i, "");
+  const valid = /^od_[\w-]{43}$/.test(pasted);
+  const bearer = `Bearer ${valid ? pasted : "od_YOUR_KEY"}`;
+  const json = (root: string, type?: string) =>
+    JSON.stringify(
+      {
+        [root]: {
+          "open-design": {
+            ...(type && { type }),
+            url,
+            headers: { Authorization: bearer },
+          },
+        },
+      },
+      null,
+      2,
+    );
   return (
     <main className="wrap connect">
       <h1>Connect your agent</h1>
-      <p>Use a client that passes MCP image blocks to a vision model.</p>
-      <h3>1. Add a Streamable HTTP server</h3>
-      <div className="row">
-        <code>{url}</code>
-        <button
-          className="btn"
-          onClick={() => {
-            void navigator.clipboard.writeText(url).then(
-              () => {
-                set("Copied");
-              },
-              () => {
-                set("Select and copy the URL manually.");
-              },
-            );
-          }}
-        >
-          {message === "Copied" ? <Check /> : <Copy />}Copy URL
-        </button>
+      <p>
+        Open Design works with any MCP client that passes image blocks to a
+        vision model. Setup takes three steps.
+      </p>
+
+      <h3>1. Create an API key</h3>
+      <p>
+        Create a named key in the console and copy it while it is shown. Paste
+        it here to fill in the examples below. The key stays on this page and is
+        not stored.
+      </p>
+      <div className="connect-key">
+        <label className="key">
+          <span className="sr">API key</span>
+          <input
+            value={entered}
+            placeholder="od_…"
+            autoComplete="off"
+            spellCheck={false}
+            aria-describedby="key-status"
+            aria-invalid={pasted !== "" && !valid}
+            onChange={(e) => {
+              enter(e.target.value);
+            }}
+          />
+        </label>
+        <a className="btn primary" href="#keys">
+          Create a key <ArrowRight />
+        </a>
       </div>
-      <span role="status">{message}</span>
-      <h3>2. Create a read-only API key</h3>
+      <small
+        id="key-status"
+        role="status"
+        className={pasted === "" ? "" : valid ? "good" : "bad"}
+      >
+        {pasted === ""
+          ? "Without a key, the examples show od_YOUR_KEY as a placeholder."
+          : valid
+            ? "The key has the right format. The examples below now include it."
+            : `A key starts with od_ and is 46 characters long. This one is ${String(pasted.length)}.`}
+      </small>
+
+      <h3>2. Add the server to your client</h3>
+      <div className="tabs" role="group" aria-label="Client">
+        {clients.map((name) => (
+          <button
+            key={name}
+            aria-pressed={client === name}
+            onClick={() => {
+              choose(name);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {client === "Devin" && (
+        <>
+          <p>
+            Open <b>New MCP</b> in Devin, fill in the form like this and select{" "}
+            <b>Add</b>.
+          </p>
+          <dl className="fields">
+            <dt>Server name</dt>
+            <dd>Open Design</dd>
+            <dt>Transport type</dt>
+            <dd>HTTP</dd>
+            <dt>Server URL</dt>
+            <dd>
+              <code>{url}</code>
+              <CopyButton text={url} label="Copy server URL" icon />
+            </dd>
+            <dt>Authentication</dt>
+            <dd>Automatic. Leave it as it is.</dd>
+            <dt>Custom headers</dt>
+            <dd>Select Add, then enter the name and value below.</dd>
+            <dt>Header name</dt>
+            <dd>
+              <code>Authorization</code>
+              <CopyButton text="Authorization" label="Copy header name" icon />
+            </dd>
+            <dt>Header value</dt>
+            <dd>
+              <code>{bearer}</code>
+              <CopyButton text={bearer} label="Copy header value" icon />
+            </dd>
+          </dl>
+          <p>From a terminal, the Devin CLI does the same:</p>
+          <Snippet
+            label="Terminal"
+            text={`devin mcp add open-design ${url} -H "Authorization: ${bearer}"`}
+          />
+        </>
+      )}
+      {client === "Cursor" && (
+        <>
+          <p>
+            Add the server to <code>~/.cursor/mcp.json</code> for all projects,
+            or to <code>.cursor/mcp.json</code> in one project.
+          </p>
+          <Snippet label="mcp.json" text={json("mcpServers")} code />
+        </>
+      )}
+      {client === "Claude Code" && (
+        <>
+          <p>Run this once in a terminal.</p>
+          <Snippet
+            label="Terminal"
+            text={`claude mcp add --transport http open-design ${url} --header "Authorization: ${bearer}"`}
+          />
+        </>
+      )}
+      {client === "VS Code" && (
+        <>
+          <p>
+            Add the server to <code>.vscode/mcp.json</code> in your workspace.
+          </p>
+          <Snippet label=".vscode/mcp.json" text={json("servers", "http")} code />
+        </>
+      )}
+      {client === "Other" && (
+        <>
+          <p>
+            Any client with Streamable HTTP and custom headers needs three
+            values.
+          </p>
+          <dl className="fields">
+            <dt>Transport</dt>
+            <dd>Streamable HTTP</dd>
+            <dt>URL</dt>
+            <dd>
+              <code>{url}</code>
+              <CopyButton text={url} label="Copy URL" icon />
+            </dd>
+            <dt>Header</dt>
+            <dd>
+              <code>Authorization: {bearer}</code>
+              <CopyButton
+                text={`Authorization: ${bearer}`}
+                label="Copy header"
+                icon
+              />
+            </dd>
+          </dl>
+          <p>Most clients that read a JSON config accept this shape:</p>
+          <Snippet label="MCP config" text={json("mcpServers")} code />
+        </>
+      )}
+
+      <h3>3. Check that your agent can see</h3>
       <p>
-        Create a named key in the console. Set <code>Authorization</code> to
-        <code> Bearer </code> followed by the key in your client’s private
-        settings.
+        Reload the server in your client. It should list two tools,{" "}
+        <code>explore_elements</code> and <code>inspect_elements</code>. Then
+        send this in a fresh chat:
       </p>
-      <a className="btn primary" href="#keys">
-        Manage API keys <ArrowRight />
-      </a>
-      <h3>3. Check image support</h3>
-      <p>
-        In a fresh chat, ask your agent to use <code>explore_elements</code> and
-        then <code>inspect_elements</code>. If it only receives text, check your
-        client’s image support.
-      </p>
+      <Snippet label="Prompt" text={checkPrompt} />
+
+      <h3>If it does not connect</h3>
+      <dl className="help">
+        <dt>401 Unauthorized</dt>
+        <dd>
+          The header value must be <code>Bearer</code>, one space, then the
+          46-character key with nothing after it. Revoked keys are rejected.
+        </dd>
+        <dt>No tools appear</dt>
+        <dd>
+          Reload or restart the server in your client, then check that the URL
+          ends in <code>/mcp</code>.
+        </dd>
+        <dt>Text but no pictures</dt>
+        <dd>
+          Your client or model does not pass MCP image blocks. Switch to a
+          vision-capable model.
+        </dd>
+      </dl>
       <a href="#library" className="btn">
         Browse library <ArrowRight />
       </a>

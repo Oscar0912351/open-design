@@ -187,6 +187,56 @@ export type ImageDeliveryStatus =
   | "none"
   | "request_fewer";
 
+export const directionsInputSchema = z
+  .object({
+    brief: z
+      .string()
+      .trim()
+      .min(3, "brief must be at least 3 characters")
+      .max(500, "brief must be at most 500 characters"),
+    kind: z
+      .string()
+      .trim()
+      .min(1, "kind must not be empty")
+      .max(64, "kind must be at most 64 characters")
+      .regex(/^[a-z0-9][a-z0-9-]*$/, "kind must be a lowercase slug")
+      .optional(),
+    theme: z.enum(THEMES).optional(),
+    images: z.boolean().optional(),
+  })
+  .strict();
+
+export type DirectionsInput = z.infer<typeof directionsInputSchema>;
+
+export interface DesignDirection {
+  letter: string;
+  name: string;
+  theme: Theme;
+  /** Traits shared by at least half of the references in this direction. */
+  traits: string[];
+  /** Measured palette of the seed reference. */
+  palette: string[];
+  /** Brief terms the seed reference matched. */
+  matched: string[];
+  /** Seed first, then its closest visual neighbours. */
+  references: ExploreItemSummary[];
+}
+
+export interface DirectionsResult {
+  status: "ok" | "empty" | "invalid_input";
+  catalogVersion: string;
+  brief: string;
+  kind: string;
+  terms: string[];
+  /** False when too few references matched the brief and directions fall back to rank. */
+  briefMatched: boolean;
+  directions: DesignDirection[];
+  /** Records parallel to directions[].references, for rendering only. */
+  records: CatalogElementRecord[][];
+  errors?: FieldError[];
+  message?: string;
+}
+
 export interface ExploreCatalogResult {
   status: "ok" | "empty" | "catalog_changed" | "invalid_input";
   mode: ExploreMode;

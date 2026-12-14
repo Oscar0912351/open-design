@@ -1,7 +1,6 @@
 main.auth,
 main.console {
-  border-top: 1px solid var(--line);
-  margin-top: 12px;
+  margin-top: 0;
   display: grid;
   gap: 6%;
   max-width: 1180px;
@@ -96,7 +95,7 @@ main.console {
 .console section a:not(.btn):hover {
   text-decoration: underline;
 }
-.console section h1 {
+main.console section h1 {
   font-size: 36px;
 }
 .console .usage,
@@ -112,7 +111,7 @@ main.console {
 }
 .console .usage {
   margin: 28px 0;
-  background: linear-gradient(165deg, #fff 60%, #f1f5ff);
+  background: white;
 }
 .metrics,
 .week {
@@ -292,7 +291,8 @@ main.console {
   }
   .console aside .links {
     order: 3;
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
   }
   .console aside a {
@@ -305,7 +305,7 @@ main.console {
   .identity {
     padding: 0;
   }
-  .console section h1 {
+  main.console section h1 {
     font-size: 29px;
   }
   .console .usage,
@@ -341,5 +341,275 @@ main.console {
 @media (max-width: 430px) {
   .links svg {
     display: none;
+  }
+}
+
+.console .onboard {
+  margin: 28px 0;
+  padding: clamp(22px, 4vw, 48px);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.onboard h2 {
+  margin-top: 20px;
+  letter-spacing: -0.06em;
+  font-weight: 510;
+}
+.onboard p {
+  font-size: 16px;
+  max-width: 48ch;
+}
+.first-links,
+.collection-list {
+  display: grid;
+  margin-top: 35px;
+}
+.console section .first-links a,
+.console section .collection-list a {
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.console .collection-list {
+  margin: 24px 0;
+}
+.first-links small {
+  text-align: right;
+}
+.console .collection-list h3 {
+  margin-bottom: 5px;
+}
+.settings {
+  border-top: 1px solid var(--line);
+  margin-top: 24px;
+  padding-top: 24px;
+}
+.settings p {
+  margin: 8px 0;
+}
+.settings .client-choice {
+  max-width: 360px;
+  margin-bottom: 12px;
+}
+.thumbs {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+.thumbs img {
+  width: 53px;
+  height: 36px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  object-fit: cover;
+  object-position: top;
+}
+.thumbs img:hover {
+  outline: 2px solid var(--accent);
+}
+.console .links {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.console .usage,
+.console .keyrow {
+  border-radius: 12px;
+}
+.console .keyrow h3 {
+  font-size: 17px;
+}
+.console .keyrow code {
+  color: var(--muted);
+}
+.console .week span {
+  background: var(--ink);
+  border-radius: 4px 4px 0 0;
+}
+.console .week div:last-child span {
+  background: var(--accent);
+}
+.console .week strong {
+  font-weight: 550;
+}
+.console .metrics div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 20px;
+}
+.console .ledger td span {
+  background: #edf8f3;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-weight: 550;
+}
+.console .ledger .bad {
+  background: #fff0ee;
+}
+.console .ledger td:first-child {
+  max-width: none;
+}
+.console .ledger td:nth-child(2) {
+  max-width: 155px;
+}
+.console .ledger td {
+  padding: 16px;
+}
+.console .identity {
+  min-width: 0;
+}
+.console .identity span {
+  background: var(--accent);
+}
+.console .links a[aria-current] {
+  background: #eeefef;
+  color: var(--ink);
+}
+.console .links a[aria-current] svg {
+  color: var(--accent);
+}
+@media (max-width: 860px) {
+  .console .metrics div + div {
+    padding-left: 9px;
+  }
+  .console .links {
+    padding-top: 9px;
+  }
+  .console aside a {
+    min-width: 0;
+  }
+  .console .onboard h2 {
+    font-size: 36px;
+  }
+  .console .onboard p {
+    font-size: 15px;
+  }
+  .console .onboard .first-links a {
+    font-size: 14px;
+  }
+  .console .identity {
+    max-width: 65%;
+  }
+  .console aside button {
+    padding: 10px 0;
+  }
+}
+
+.console .most-viewed {
+  margin: 36px 0;
+}
+.most-viewed > .row {
+  flex-wrap: wrap;
+}
+.recent-covers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+.console section .recent-covers a {
+  display: grid;
+  color: var(--ink);
+  grid-template-columns: minmax(0, 1fr);
+}
+.recent-covers img {
+  width: 100%;
+  aspect-ratio: 1.75;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  margin-bottom: 5px;
+}
+.recent-covers :is(small, b) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 600px) {
+  .recent-covers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .console section .recent-covers a {
+    grid-template-columns: 92px minmax(0, 1fr);
+    column-gap: 13px;
+  }
+  .recent-covers img {
+    grid-row: span 2;
+    margin-bottom: 0;
+  }
+  .recent-covers b {
+    align-self: end;
+  }
+  .recent-covers small {
+    align-self: start;
+  }
+}
+
+@media (max-width: 720px) {
+  .ledger table,
+  .ledger tbody {
+    display: block;
+  }
+  .ledger thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ledger tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 16px;
+    gap: 6px 12px;
+  }
+  .ledger tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .console .ledger td {
+    border: 0;
+    padding: 0;
+    max-width: none;
+    overflow: visible;
+  }
+  .console .ledger td:first-child {
+    grid-row: 1;
+    grid-column: 1;
+    font-size: 12px;
+  }
+  .console .ledger td:nth-child(2) {
+    grid-row: 2;
+    grid-column: 1/-1;
+    max-width: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .console .ledger td:nth-child(2):before {
+    content: "Key · ";
+    color: var(--muted);
+  }
+  .console .ledger td:nth-child(3) {
+    grid-row: 1;
+    grid-column: 2;
+    text-align: right;
+  }
+  .console .ledger td:nth-child(4) {
+    grid-row: 3;
+    grid-column: 2;
+    text-align: right;
+    color: var(--muted);
+  }
+  .console .ledger td:nth-child(5) {
+    grid-row: 3;
+    grid-column: 1;
+    color: var(--muted);
+  }
+  .thumbs {
+    flex-wrap: wrap;
   }
 }

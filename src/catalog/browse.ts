@@ -102,6 +102,35 @@ function matchesToken(words: string[], token: string): boolean {
   );
 }
 
+// Words that describe the request rather than the look; dropped from design briefs.
+const BRIEF_STOPWORDS = new Set([
+  ...STOPWORDS, "website", "site", "page", "pages", "landing", "build", "make", "create", "modern",
+  "company", "firm", "business", "brand", "feel", "feels", "should", "want", "need", "needs", "it",
+  "its", "be", "is", "are", "our", "my", "we", "new", "i", "this", "something", "different", "look",
+  "looks", "app", "people", "use", "good", "great", "nice", "cool",
+]);
+
+function recordWords(record: CatalogElementRecord): string[] {
+  return wordsOf(
+    [
+      record.title, record.kind, ...record.tags, ...(record.design?.traits ?? []), record.observation,
+      record.alt, record.design?.summary, record.source.title, record.source.owner,
+    ].join(" "),
+  );
+}
+
+/** Meaningful, de-duplicated words of a free-text design brief (at most 12). */
+export function briefTerms(brief: string): string[] {
+  const terms = brief.toLowerCase().split(/[^a-z0-9-]+/).filter((t) => t.length > 1 && !BRIEF_STOPWORDS.has(t));
+  return [...new Set(terms)].slice(0, 12);
+}
+
+/** Brief terms a record matches in its title, tags, traits or notes, synonyms included. */
+export function matchedTerms(record: CatalogElementRecord, terms: string[]): string[] {
+  const words = recordWords(record);
+  return terms.filter((term) => matchesToken(words, term));
+}
+
 /** Lower is better: 0 exact, 1 phrase in title/tags/traits, 2 phrase elsewhere or every term, +1 per missing term. */
 function computeSearchRank(record: CatalogElementRecord, normalizedQuery: string): number | null {
   const normTitle = normalizeText(record.title);
@@ -151,7 +180,7 @@ function resolveMode(input: {
   return "index";
 }
 
-function toSummary(
+export function toSummary(
   record: CatalogElementRecord,
   number: number,
   kindCount?: number,

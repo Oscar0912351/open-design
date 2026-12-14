@@ -6,7 +6,7 @@ read-only MCP server. Use Node 24.19 or later in the Node 24 line.
 ## Local preview
 
 Run `npm ci` and `npm run preview`. Open `http://127.0.0.1:18975/`, then
-**Open console → Open local workspace**. This explicitly local, shared test
+**Console → Open local workspace**. This explicitly local, shared test
 identity is not an OSSI account. Do not expose the preview through a proxy.
 Use `PORT` to change the loopback port.
 
@@ -15,6 +15,13 @@ settings. Use Streamable HTTP at `/mcp` with `Authorization: Bearer <key>`.
 The console counts authenticated HTTP requests including initialization.
 HTTP 200 does not imply tool success or model vision support. Browser activity
 in the public sample gallery does not generate MCP requests.
+
+MCP setup can create a read-only key after sign-in. Save the one-time value
+before leaving setup. Browser preferences, bookmarks and named collections
+are local to this browser. The console groups clients by API key. To show
+recent inspection previews it keeps the approved IDs for up to 500 successful
+inspection requests in process memory, scoped to the owner's request history.
+Previews clear on restart. Prompts and images are not stored in usage history.
 
 `npm run demo` is a separate MCP-only fixture server for the blind vision
 protocol. It does not use account keys or serve the console.
@@ -130,6 +137,22 @@ For the private, local review set only, run `npm run archive` and open
 `http://127.0.0.1:18975/#archive`. Requires `.local/archive-review/candidates.json`
 and its images on this machine. Never proxy this preview. No archive images
 are bundled, mounted in Central mode, or passed to the MCP repository.
+
+## Directions and agent workflow
+
+`suggest_directions({ brief, kind?, theme?, images? })` returns up to three
+directions. Each one is a seed reference that matches the brief's words and
+synonyms, plus its closest visual neighbours from `similar`. Seeds are kept
+apart by excluding each other's neighbours and repeating the same theme and
+style. The contact sheet shows one direction per row with its seed and nearest
+neighbour.
+
+The server sends `instructions` at `initialize` with the workflow: brief →
+direction → explore → inspect → build. The prompt `design_with_references`
+takes a `brief` and gives the same steps in one message.
+
+Directions are suggestions from automatic traits and embeddings. The agent
+picks one itself, and the images are what it should trust.
 
 ## Verification
 

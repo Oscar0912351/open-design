@@ -1,359 +1,31 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Bookmark,
-  Cable,
-  Check,
   Code,
-  Copy,
-  Layers,
-  Menu,
   Search,
-  X,
+  FolderPlus,
+  Clapperboard,
 } from "lucide-react";
-import type { InspectedElementOk } from "../src/catalog/contract";
+import {
+  Dialog,
+  Preview,
+  group,
+  imageUrl,
+  Snippet,
+  readSaved,
+  readCollections,
+  samples,
+  type Sample,
+} from "./shared";
+import { Landing } from "./Landing";
+import { Connect } from "./Connect";
 import { Console, consolePages } from "./Console";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/instrument-serif/400-italic.css";
 import "./style.css";
-
-const studies = [
-  [
-    "chair",
-    "Maison",
-    "Quiet objects",
-    "Product detail",
-    "A single object and a small price label leave room to judge the silhouette.",
-  ],
-  [
-    "alpine",
-    "Ridge",
-    "Beyond the ordinary",
-    "Travel hero",
-    "A white serif headline sits against the darker foreground, leaving the horizon clear.",
-  ],
-  [
-    "run",
-    "Pace®",
-    "MOVE FAST",
-    "Campaign",
-    "A tight crop and compressed lettering give the image a direction of travel.",
-  ],
-  [
-    "building",
-    "Forma",
-    "City studies",
-    "Architecture",
-    "A low viewpoint draws the eye toward the title in the open sky.",
-  ],
-  [
-    "plant",
-    "Loam",
-    "Ground work",
-    "Editorial",
-    "A close-up of the materials makes an abstract story about soil feel tangible.",
-  ],
-] as const;
-type Study = (typeof studies)[number];
-
-function Dialog({
-  title,
-  close,
-  children,
-}: {
-  title: string;
-  close: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      aria-label={title}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === ref.current) close();
-      }}
-    >
-      <section>
-        <div className="row">
-          <h2>{title}</h2>
-          <button className="round" onClick={close} aria-label="Close">
-            <X />
-          </button>
-        </div>
-        {children}
-      </section>
-    </dialog>
-  );
-}
-
-function StudyArt({ study }: { study: Study }) {
-  const [key, name, title] = study;
-  return (
-    <span className={`study ${key}`}>
-      <span className="mini">
-        <b>{name}</b>
-        <span>
-          {key === "chair"
-            ? "Collection　 Studio　 Bag (0)"
-            : "Index　 About　 Contact"}
-        </span>
-        <Menu />
-      </span>
-      <strong>{title}</strong>
-      <span className="mini foot">
-        <span>
-          {key === "chair"
-            ? "No. 06　 Lounge chair　 /　 €480"
-            : key === "alpine"
-              ? "Explore the Alps"
-              : "View collection"}
-        </span>
-        <ArrowUpRight />
-      </span>
-    </span>
-  );
-}
-
-function Showcase() {
-  const [active, set] = useState(1);
-  const [detail, show] = useState<Study>();
-  const touch = useRef(0);
-  function move(n: number) {
-    set((i) => (i + n + studies.length) % studies.length);
-  }
-  return (
-    <section className="showcase" aria-label="Illustrative design studies">
-      <div
-        className="strip"
-        onTouchStart={(e) => {
-          touch.current = e.touches[0]?.clientX ?? 0;
-        }}
-        onTouchEnd={(e) => {
-          const delta = touch.current - (e.changedTouches[0]?.clientX ?? 0);
-          if (Math.abs(delta) > 50) move(Math.sign(delta));
-        }}
-      >
-        {[-2, -1, 0, 1, 2].map((offset) => {
-          const item =
-            studies[(active + offset + studies.length) % studies.length];
-          return (
-            item && (
-              <button
-                key={item[0]}
-                className={`sample pos${offset}`}
-                tabIndex={offset === 0 ? 0 : -1}
-                aria-label={`Inspect ${item[1]}`}
-                onClick={() => {
-                  show(item);
-                }}
-              >
-                <StudyArt study={item} />
-              </button>
-            )
-          );
-        })}
-        <span className="pointer" aria-hidden="true">
-          <svg viewBox="0 0 32 32">
-            <path d="M3 2 28 17 16 19 10 30Z" />
-          </svg>
-          Agent
-        </span>
-      </div>
-      <div className="controls">
-        <button
-          className="round"
-          aria-label="Previous design"
-          onClick={() => {
-            move(-1);
-          }}
-        >
-          <ArrowLeft />
-        </button>
-        <button
-          className="caption"
-          aria-live="polite"
-          onClick={() => {
-            show(studies[active]);
-          }}
-        >
-          {studies[active]?.[1]} <span> / {studies[active]?.[3]}</span>
-        </button>
-        <button
-          className="round"
-          aria-label="Next design"
-          onClick={() => {
-            move(1);
-          }}
-        >
-          <ArrowRight />
-        </button>
-      </div>
-      {detail && (
-        <Dialog
-          title={`${detail[1]} / ${detail[3]}`}
-          close={() => {
-            show(undefined);
-          }}
-        >
-          <StudyArt study={detail} />
-          <p>{detail[4]}</p>
-          <small>Illustrative study only. Not shared with agents.</small>
-        </Dialog>
-      )}
-    </section>
-  );
-}
-
-function Landing() {
-  return (
-    <main>
-      <section className="intro">
-        <h1>
-          Design inspiration for <em>AI agents.</em>
-        </h1>
-        <p>
-          Let your agent explore entire websites, compare layouts and look
-          closer at individual details through MCP.
-        </p>
-        <div className="actions">
-          <a className="btn primary" href="#library">
-            <Layers />
-            Explore library
-          </a>
-          <a className="btn" href="#connect">
-            <Cable />
-            Connect agent
-          </a>
-        </div>
-      </section>
-      <Showcase />
-      <section className="how wrap" id="how">
-        <h2>How it works</h2>
-        <div>
-          <h3>Browse a contact sheet</h3>
-          <p>
-            Your agent can ask for navigation, pricing or another category. It
-            gets up to six numbered images at a time and can turn the page.
-          </p>
-          <h3>Inspect the details</h3>
-          <p>
-            Compare three pages side by side, read a long page in sections or
-            trace a detail back to its original layout.
-          </p>
-          <h3>Choose what fits</h3>
-          <p>
-            The agent decides what to adapt. Each reference includes its source
-            and whether it’s inspiration only or open source with its code.
-          </p>
-          <a href="#connect" className="btn primary">
-            Set up MCP <ArrowRight />
-          </a>
-        </div>
-      </section>
-    </main>
-  );
-}
-
-type Sample = Pick<
-  InspectedElementOk,
-  | "id"
-  | "title"
-  | "kind"
-  | "viewport"
-  | "width"
-  | "height"
-  | "alt"
-  | "usage"
-  | "componentRef"
-  | "observation"
-  | "page"
-  | "details"
-  | "motionFrames"
-  | "code"
-  | "quality"
-  | "design"
-  | "similar"
-> & {
-  source: Pick<InspectedElementOk["source"], "title" | "origin" | "rights"> & {
-    owner?: string;
-  };
-  revision?: number;
-  tags: string[];
-  archive?: boolean;
-  attribution?: string;
-  contextAvailable?: boolean;
-};
-
-function group(item: Sample) {
-  return item.kind === "website" ? "Websites" : item.kind === "interface" ? "Interfaces" : "Elements";
-}
-
-function imageUrl(item: Sample, context: boolean, motion = false) {
-  if (item.archive) return `/api/archive/${item.id}`;
-  return `/api/samples/${item.id}/${motion ? "frames" : context ? "context" : "original"}`;
-}
-
-function Preview({
-  item,
-  context = false,
-  reading = false,
-  cover = false,
-  motion = false,
-}: {
-  item: Sample;
-  context?: boolean;
-  reading?: boolean;
-  cover?: boolean;
-  motion?: boolean;
-}) {
-  const [status, set] = useState("loading");
-  const [attempt, retry] = useState(0);
-  return (
-    <span
-      className={`frame ${group(item) !== "Elements" ? "website" : ""} ${reading ? "reading" : ""} device-${item.viewport}`}
-      tabIndex={reading ? 0 : undefined}
-      aria-label={reading ? `Scroll through ${item.title}` : undefined}
-    >
-      {status === "loading" && <span role="status">Loading image…</span>}
-      {status === "failed" ? (
-        <button
-          onClick={() => {
-            set("loading");
-            retry(attempt + 1);
-          }}
-        >
-          Image unavailable. Retry
-        </button>
-      ) : (
-        <img
-          alt={
-            motion
-              ? `Frames from ${item.title} in time order`
-              : context
-                ? `Page containing ${item.title}`
-                : item.alt
-          }
-          onError={() => {
-            set("failed");
-          }}
-          onLoad={() => {
-            set("ready");
-          }}
-          loading="lazy"
-          src={`${imageUrl(item, context, motion)}?attempt=${attempt}${cover && item.archive && item.kind === "website" ? "&cover=1" : ""}`}
-        />
-      )}
-    </span>
-  );
-}
 
 function SourceCode({ item }: { item: Sample }) {
   const code = item.code;
@@ -368,7 +40,13 @@ function SourceCode({ item }: { item: Sample }) {
     void fetch(`/api/samples/${item.id}/code`, { signal: abort.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Source unavailable");
-        setFiles(((await response.json()) as { files: { path: string; content: string }[] }).files);
+        setFiles(
+          (
+            (await response.json()) as {
+              files: { path: string; content: string }[];
+            }
+          ).files,
+        );
       })
       .catch(() => {
         if (!abort.signal.aborted) fail(true);
@@ -386,7 +64,8 @@ function SourceCode({ item }: { item: Sample }) {
         <a href={code.licenseUrl} target="_blank" rel="noreferrer">
           {code.license}
         </a>
-        {code.stack ? `. ${code.stack}.` : "."} Keep the licence notice when you use it.
+        {code.stack ? `. ${code.stack}.` : "."} Keep the licence notice when you
+        use it.
       </p>
       {code.install && <Snippet label="Install" text={code.install} />}
       {!!code.dependencies?.length && (
@@ -429,9 +108,16 @@ function SourceCode({ item }: { item: Sample }) {
           ))}
         </select>
       )}
-      {file && <Snippet key={file.path} label={file.path} text={file.content} code />}
+      {file && (
+        <Snippet key={file.path} label={file.path} text={file.content} code />
+      )}
       {code.sourceUrl && (
-        <a className="btn" href={code.sourceUrl} target="_blank" rel="noreferrer">
+        <a
+          className="btn"
+          href={code.sourceUrl}
+          target="_blank"
+          rel="noreferrer"
+        >
           Open at source <ArrowUpRight />
         </a>
       )}
@@ -594,7 +280,10 @@ function Inspection({
               ))}
             </ul>
           )}
-          <small>Automatic: palette measured from the pixels, traits suggested by an image model.</small>
+          <small>
+            Automatic: palette measured from the pixels, traits suggested by an
+            image model.
+          </small>
         </section>
       )}
       {!!item.similar?.length && (
@@ -613,16 +302,28 @@ function Inspection({
           ))}
         </div>
       )}
-      {(item.source.rights === "licensed" || item.source.rights === "reference") && !item.archive && (
-        <div className="tabs">
-          <a className="btn" href={item.source.origin} target="_blank" rel="noreferrer">
-            Visit source <ArrowUpRight />
-          </a>
-          <a className="btn" href="/credits.txt" target="_blank" rel="noreferrer">
-            Credits <ArrowUpRight />
-          </a>
-        </div>
-      )}
+      {(item.source.rights === "licensed" ||
+        item.source.rights === "reference") &&
+        !item.archive && (
+          <div className="tabs">
+            <a
+              className="btn"
+              href={item.source.origin}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Visit source <ArrowUpRight />
+            </a>
+            <a
+              className="btn"
+              href="/credits.txt"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Credits <ArrowUpRight />
+            </a>
+          </div>
+        )}
       {item.attribution && (
         <div className="tabs">
           <a
@@ -648,7 +349,9 @@ function Inspection({
           "Reference ID": item.id,
           ...(item.revision ? { Revision: item.revision } : {}),
           Size: `${item.width} × ${item.height} · ${item.viewport}`,
-          ...(item.quality !== undefined ? { Rank: `${String(item.quality)} / 100` } : {}),
+          ...(item.quality !== undefined
+            ? { Rank: `${String(item.quality)} / 100` }
+            : {}),
           Source: item.source.title,
           ...(item.source.owner ? { Owner: item.source.owner } : {}),
           Rights: item.source.rights,
@@ -669,39 +372,88 @@ function Inspection({
   );
 }
 
-function Library({ archive }: { archive: boolean }) {
+function Library({
+  archive,
+  params,
+}: {
+  archive: boolean;
+  params: URLSearchParams;
+}) {
+  const view = archive ? null : params.get("view");
+  const ref = archive ? null : params.get("ref");
+  const [theme, setTheme] = useState("");
+  const [motion, setMotion] = useState(view === "motion");
+  const [collection, setCollection] = useState(
+    archive ? null : params.get("collection"),
+  );
+  const [folders, setFolders] = useState<ReturnType<typeof readCollections>>(
+    [],
+  );
+  const [target, setTarget] = useState<Sample>();
+  const [folderName, setName] = useState("");
+  const [folderError, setError] = useState("");
+  const [missing, setMissing] = useState(false);
+  const activeFolder = folders.find((f) => f.name === collection);
+  function file(name: string) {
+    if (!target || !name) return;
+    const exists = folders.find((folder) => folder.name === name);
+    const next = exists
+      ? folders.map((f) =>
+          f !== exists
+            ? f
+            : {
+                name,
+                ids: f.ids.includes(target.id)
+                  ? f.ids.filter((id) => id !== target.id)
+                  : [...f.ids, target.id],
+              },
+        )
+      : [...folders, { name, ids: [target.id] }];
+    try {
+      localStorage.setItem("od-collections", JSON.stringify(next));
+      setFolders(next);
+      setName("");
+      setError("");
+    } catch {
+      setError("Couldn’t save this collection in your browser.");
+    }
+  }
   const [items, setItems] = useState<Sample[]>();
   const [failed, fail] = useState(false);
   const [attempt, retry] = useState(0);
   const [kind, filter] = useState("");
-  const [scope, setScope] = useState("All");
+  const [scope, setScope] = useState(view === "websites" ? "Websites" : "All");
   const [shown, more] = useState(60);
   const [device, selectDevice] = useState("");
   const [query, search] = useState("");
-  const [savedOnly, toggle] = useState(false);
-  const [codeOnly, onlyCode] = useState(false);
+  const [savedOnly, toggle] = useState(view === "saved");
+  const [codeOnly, onlyCode] = useState(view === "code");
   const [saved, save] = useState<string[]>([]);
   const [storageError, warn] = useState(false);
   const [selection, select] = useState<Sample[]>([]);
   const [opened, inspect] = useState<Sample[]>([]);
   useEffect(() => {
     try {
-      save((localStorage.getItem("od-saved") ?? "").split(",").filter(Boolean));
+      save(readSaved());
+      if (!archive) setFolders(readCollections());
     } catch {
       warn(true);
     }
     const abort = new AbortController();
-    void fetch(archive ? "/api/archive" : "/api/samples", {
-      signal: abort.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Catalog unavailable");
-        const samples = ((await response.json()) as Sample[]).sort(
+    void samples(archive ? "/api/archive" : "/api/samples", abort.signal)
+      .then((result) => {
+        if (abort.signal.aborted) return;
+        if (ref) {
+          const match = result.find((x) => x.id === ref);
+          if (match) inspect([match]);
+          else setMissing(true);
+        }
+        const sorted = result.sort(
           (a, b) => (b.quality ?? 50) - (a.quality ?? 50),
         );
         // Interleave categories, best-ranked first within each.
         const seen = new Map<string, number>();
-        const ranked = samples.map((item) => {
+        const ranked = sorted.map((item) => {
           const rank = seen.get(item.kind) ?? 0;
           seen.set(item.kind, rank + 1);
           return { item, rank };
@@ -716,7 +468,7 @@ function Library({ archive }: { archive: boolean }) {
     return () => {
       abort.abort();
     };
-  }, [attempt, archive]);
+  }, [attempt, archive, ref]);
   function bookmark(id: string) {
     const next = saved.includes(id)
       ? saved.filter((x) => x !== id)
@@ -749,24 +501,54 @@ function Library({ archive }: { archive: boolean }) {
         Loading library…
       </main>
     );
-  const scoped = items.filter(
-    (x) => scope === "All" || group(x) === scope,
-  );
+  const scoped = items.filter((x) => scope === "All" || group(x) === scope);
   const visible = scoped.filter(
     (x) =>
       (!kind || x.kind === kind) &&
       (!device || x.viewport === device) &&
       (!savedOnly || saved.includes(x.id)) &&
       (!codeOnly || !!x.code) &&
-      [x.id, x.title, x.kind, x.alt, x.observation, x.source.title, x.design?.summary, ...(x.design?.traits ?? []), ...x.tags]
+      (!motion || !!x.motionFrames) &&
+      (!theme || x.design?.theme === theme) &&
+      (collection === null || activeFolder?.ids.includes(x.id)) &&
+      [
+        x.id,
+        x.title,
+        x.kind,
+        x.alt,
+        x.observation,
+        x.source.title,
+        x.design?.summary,
+        ...(x.design?.traits ?? []),
+        ...x.tags,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
+  function reset() {
+    filter("");
+    setScope("All");
+    search("");
+    selectDevice("");
+    toggle(false);
+    onlyCode(false);
+    setTheme("");
+    setMotion(false);
+    setCollection(null);
+  }
   return (
     <main className="wrap library">
       <div className="row">
-        <h1>{archive ? "Private archive" : "Visual library"}</h1>
+        <h1>
+          {archive ? (
+            "Private archive"
+          ) : (
+            <>
+              Visual <em>library</em>
+            </>
+          )}
+        </h1>
         <button
           className="btn"
           aria-pressed={savedOnly}
@@ -787,34 +569,37 @@ function Library({ archive }: { archive: boolean }) {
           ? "Local review only. These references are not shared with agents or published."
           : "Interactions, motion, 3D, heroes and whole websites by working designers. Every reference credits its maker, and open-source components come with their code."}
       </p>
+      {missing && <p role="alert">This reference is no longer available.</p>}
       <div className="scope">
-        {(archive ? ["All", "Websites", "Elements"] : ["All", "Websites", "Interfaces", "Elements"])
-          .filter((label) => label === "All" || items.some((x) => group(x) === label))
+        {(archive
+          ? ["All", "Websites", "Elements"]
+          : ["All", "Websites", "Interfaces", "Elements"]
+        )
+          .filter(
+            (label) => label === "All" || items.some((x) => group(x) === label),
+          )
           .map((label) => (
-          <button
-            key={label}
-            aria-pressed={scope === label}
-            onClick={() => {
-              setScope(label);
-              filter("");
-            }}
-          >
-            {label}{" "}
-            <small>
-              {
-                items.filter(
-                  (x) =>
-                    label === "All" ||
-                    group(x) === label,
-                ).length
-              }
-            </small>
-          </button>
-        ))}
+            <button
+              key={label}
+              aria-pressed={scope === label}
+              onClick={() => {
+                setScope(label);
+                filter("");
+              }}
+            >
+              {label}{" "}
+              <small>
+                {
+                  items.filter((x) => label === "All" || group(x) === label)
+                    .length
+                }
+              </small>
+            </button>
+          ))}
       </div>
       {storageError && (
         <p role="alert">
-          Bookmarks are only available until you reload this page.
+          Browser storage is unavailable. Changes may be lost when you reload.
         </p>
       )}
       <div className="filters">
@@ -844,6 +629,52 @@ function Library({ archive }: { archive: boolean }) {
             </option>
           ))}
         </select>
+        {!archive && (
+          <>
+            <select
+              aria-label="Theme"
+              value={theme}
+              onChange={(e) => {
+                setTheme(e.target.value);
+              }}
+            >
+              <option value="">All themes</option>
+              {["light", "dark", "mixed"].map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+            {folders.length > 0 && (
+              <select
+                className="collection-select"
+                aria-label="Collection"
+                value={collection ?? ""}
+                onChange={(e) => {
+                  setCollection(e.target.value || null);
+                }}
+              >
+                <option value="">All collections</option>
+                {folders.map((f) => (
+                  <option key={f.name} value={f.name}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {items.some((x) => x.motionFrames) && (
+              <button
+                className="btn"
+                aria-pressed={motion}
+                onClick={() => {
+                  setMotion(!motion);
+                }}
+              >
+                <Clapperboard /> Motion
+              </button>
+            )}
+          </>
+        )}
         {items.some((x) => x.code) && (
           <button
             className="btn"
@@ -856,7 +687,25 @@ function Library({ archive }: { archive: boolean }) {
           </button>
         )}
       </div>
-      <div className="tabs">
+      <div className="tabs kinds">
+        {collection !== null && (
+          <button
+            onClick={() => {
+              setCollection(null);
+            }}
+          >
+            {collection} ×
+          </button>
+        )}
+        {(theme ||
+          query ||
+          motion ||
+          codeOnly ||
+          device ||
+          kind ||
+          savedOnly ||
+          collection !== null ||
+          scope !== "All") && <button onClick={reset}>Clear filters</button>}
         {scope === "Elements" &&
           ["", ...new Set(scoped.map((x) => x.kind))].map((k) => (
             <button
@@ -881,17 +730,7 @@ function Library({ archive }: { archive: boolean }) {
               ? "Use the bookmark on any reference to save it in this browser."
               : "Try a different search or clear your filters."}
           </p>
-          <button
-            className="btn"
-            onClick={() => {
-              filter("");
-              setScope("All");
-              search("");
-              selectDevice("");
-              toggle(false);
-              onlyCode(false);
-            }}
-          >
+          <button className="btn" onClick={reset}>
             Show all references
           </button>
         </section>
@@ -924,6 +763,20 @@ function Library({ archive }: { archive: boolean }) {
                 >
                   {x.title}
                 </button>
+                {!archive && (
+                  <button
+                    className="round folder-btn"
+                    title="Add to collection"
+                    aria-label={"Organize " + x.title}
+                    onClick={() => {
+                      setName("");
+                      setError("");
+                      setTarget(x);
+                    }}
+                  >
+                    <FolderPlus />
+                  </button>
+                )}
                 <button
                   className="round"
                   aria-pressed={saved.includes(x.id)}
@@ -937,7 +790,8 @@ function Library({ archive }: { archive: boolean }) {
               </div>
               <div className="row">
                 <small>
-                  {x.kind.replaceAll("-", " ")} · {x.source.owner ?? x.source.title}
+                  {x.kind.replaceAll("-", " ")} ·{" "}
+                  {x.source.owner ?? x.source.title}
                 </small>
                 <label>
                   <input
@@ -989,6 +843,63 @@ function Library({ archive }: { archive: boolean }) {
           </button>
         </div>
       )}
+      {target && (
+        <Dialog
+          title="Organize reference"
+          close={() => {
+            setTarget(undefined);
+          }}
+        >
+          <div className="folders">
+            <p>{target.title} · Stored in this browser</p>
+            {folders.map((f) => (
+              <button
+                className="btn"
+                key={f.name}
+                aria-pressed={f.ids.includes(target.id)}
+                onClick={() => {
+                  file(f.name);
+                }}
+              >
+                {f.name} · {f.ids.includes(target.id) ? "Remove" : "Add"}
+              </button>
+            ))}
+            <form
+              className="connect-key"
+              onSubmit={(e) => {
+                e.preventDefault();
+                file(folderName.trim());
+              }}
+            >
+              <label className="key">
+                <input
+                  aria-label="New collection"
+                  placeholder="New collection"
+                  value={folderName}
+                  maxLength={50}
+                  required
+                  onChange={(e) => {
+                    setName(e.target.value);
+                  }}
+                />
+              </label>
+              <button
+                className="btn primary"
+                disabled={
+                  !folderName.trim() ||
+                  folders.some((f) => f.name === folderName.trim())
+                }
+              >
+                Create & add
+              </button>
+            </form>
+            {folderError && <p role="alert">{folderError}</p>}
+            <a href="#collections">
+              View collections in console <ArrowUpRight />
+            </a>
+          </div>
+        </Dialog>
+      )}
       {!!opened.length && (
         <Dialog
           key={opened.map((x) => x.id).join(",")}
@@ -997,7 +908,9 @@ function Library({ archive }: { archive: boolean }) {
               ? "Compare references"
               : opened[0]?.kind === "website"
                 ? "Website"
-                : opened[0]?.kind === "interface" ? "Interface" : "Element"
+                : opened[0]?.kind === "interface"
+                  ? "Interface"
+                  : "Element"
           }
           close={() => {
             inspect([]);
@@ -1021,347 +934,15 @@ function Library({ archive }: { archive: boolean }) {
   );
 }
 
-function CopyButton({
-  text,
-  label,
-  icon,
-}: {
-  text: string;
-  label: string;
-  icon?: boolean;
-}) {
-  const [state, set] = useState<"" | "copied" | "failed">("");
-  useEffect(() => {
-    if (!state) return;
-    const timer = setTimeout(() => {
-      set("");
-    }, 2400);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [state]);
-  const status =
-    state === "copied"
-      ? "Copied"
-      : state === "failed"
-        ? "Select and copy it manually"
-        : "";
-  return (
-    <button
-      className={icon ? "round" : "btn"}
-      aria-label={icon ? label : undefined}
-      title={icon ? label : undefined}
-      onClick={() => {
-        void navigator.clipboard.writeText(text).then(
-          () => {
-            set("copied");
-          },
-          () => {
-            set("failed");
-          },
-        );
-      }}
-    >
-      {state === "copied" ? <Check /> : <Copy />}
-      {!icon && (status || label)}
-      {icon && (
-        <span className="sr" role="status">
-          {status}
-        </span>
-      )}
-    </button>
-  );
-}
-
-function Snippet({
-  label,
-  text,
-  code,
-}: {
-  label: string;
-  text: string;
-  code?: boolean;
-}) {
-  return (
-    <figure className="snippet">
-      <figcaption>
-        {label}
-        <CopyButton text={text} label="Copy" />
-      </figcaption>
-      <pre tabIndex={0} className={code ? "code" : undefined}>
-        {text}
-      </pre>
-    </figure>
-  );
-}
-
-const clients = [
-  "Devin",
-  "Cursor",
-  "Claude Code",
-  "Codex / ChatGPT",
-  "VS Code",
-  "Other",
-] as const;
-const checkPrompt =
-  "Use the Open Design MCP server. Call explore_elements to see the visual index, open one category, then call inspect_elements on one reference. Describe what you actually see in the images. If you only receive text, say so.";
-
-function Connect() {
-  const [entered, enter] = useState("");
-  const [client, choose] = useState<(typeof clients)[number]>("Devin");
-  const url = location.origin + "/mcp";
-  const pasted = entered.trim().replace(/^Bearer\s+/i, "");
-  const valid = /^od_[\w-]{43}$/.test(pasted);
-  const key = valid ? pasted : "od_YOUR_KEY";
-  const bearer = `Bearer ${key}`;
-  const toml = `[mcp_servers.open-design]\nurl = "${url}"\nbearer_token_env_var = "OPEN_DESIGN_KEY"`;
-  const json = (root: string, type?: string) =>
-    JSON.stringify(
-      {
-        [root]: {
-          "open-design": {
-            ...(type && { type }),
-            url,
-            headers: { Authorization: bearer },
-          },
-        },
-      },
-      null,
-      2,
-    );
-  return (
-    <main className="wrap connect">
-      <h1>Connect your agent</h1>
-      <p>
-        Open Design works with any MCP client that passes image blocks to a
-        vision model. Setup takes three steps.
-      </p>
-
-      <h3>1. Create an API key</h3>
-      <p>
-        Create a named key in the console and copy it while it is shown. Paste
-        it here to fill in the examples below. The key stays on this page and is
-        not stored.
-      </p>
-      <div className="connect-key">
-        <label className="key">
-          <span className="sr">API key</span>
-          <input
-            value={entered}
-            placeholder="od_…"
-            autoComplete="off"
-            spellCheck={false}
-            aria-describedby="key-status"
-            aria-invalid={pasted !== "" && !valid}
-            onChange={(e) => {
-              enter(e.target.value);
-            }}
-          />
-        </label>
-        <a className="btn primary" href="#keys">
-          Create a key <ArrowRight />
-        </a>
-      </div>
-      <small
-        id="key-status"
-        role="status"
-        className={pasted === "" ? "" : valid ? "good" : "bad"}
-      >
-        {pasted === ""
-          ? "Without a key, the examples show od_YOUR_KEY as a placeholder."
-          : valid
-            ? "The key has the right format. The examples below now include it."
-            : `A key starts with od_ and is 46 characters long. This one is ${String(pasted.length)}.`}
-      </small>
-
-      <h3>2. Add the server to your client</h3>
-      <div className="tabs" role="group" aria-label="Client">
-        {clients.map((name) => (
-          <button
-            key={name}
-            aria-pressed={client === name}
-            onClick={() => {
-              choose(name);
-            }}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      {client === "Devin" && (
-        <>
-          <p>
-            Open <b>New MCP</b> in Devin, fill in the form like this and select{" "}
-            <b>Add</b>.
-          </p>
-          <dl className="fields">
-            <dt>Server name</dt>
-            <dd>Open Design</dd>
-            <dt>Transport type</dt>
-            <dd>HTTP</dd>
-            <dt>Server URL</dt>
-            <dd>
-              <code>{url}</code>
-              <CopyButton text={url} label="Copy server URL" icon />
-            </dd>
-            <dt>Authentication</dt>
-            <dd>Automatic. Leave it as it is.</dd>
-            <dt>Custom headers</dt>
-            <dd>Select Add, then enter the name and value below.</dd>
-            <dt>Header name</dt>
-            <dd>
-              <code>Authorization</code>
-              <CopyButton text="Authorization" label="Copy header name" icon />
-            </dd>
-            <dt>Header value</dt>
-            <dd>
-              <code>{bearer}</code>
-              <CopyButton text={bearer} label="Copy header value" icon />
-            </dd>
-          </dl>
-          <p>From a terminal, the Devin CLI does the same:</p>
-          <Snippet
-            label="Terminal"
-            text={`devin mcp add open-design ${url} -H "Authorization: ${bearer}"`}
-          />
-        </>
-      )}
-      {client === "Cursor" && (
-        <>
-          <p>
-            Add the server to <code>~/.cursor/mcp.json</code> for all projects,
-            or to <code>.cursor/mcp.json</code> in one project.
-          </p>
-          <Snippet label="mcp.json" text={json("mcpServers")} code />
-        </>
-      )}
-      {client === "Claude Code" && (
-        <>
-          <p>Run this once in a terminal.</p>
-          <Snippet
-            label="Terminal"
-            text={`claude mcp add --transport http open-design ${url} --header "Authorization: ${bearer}"`}
-          />
-        </>
-      )}
-      {client === "Codex / ChatGPT" && (
-        <>
-          <p>
-            Codex in the ChatGPT app, the Codex CLI and the IDE extension share
-            one file, <code>~/.codex/config.toml</code>. Add the server once and
-            all three read it.
-          </p>
-          <dl className="fields">
-            <dt>In the desktop app</dt>
-            <dd>
-              Open <b>Settings</b>, then <b>MCP servers</b>, then{" "}
-              <b>Add server</b>.
-            </dd>
-            <dt>Type</dt>
-            <dd>Streamable HTTP</dd>
-            <dt>URL</dt>
-            <dd>
-              <code>{url}</code>
-              <CopyButton text={url} label="Copy URL" icon />
-            </dd>
-            <dt>Bearer token env var</dt>
-            <dd>
-              <code>OPEN_DESIGN_KEY</code>
-            </dd>
-          </dl>
-          <p>Or add the entry to the file yourself:</p>
-          <Snippet label="config.toml" text={toml} code />
-          <p>From a terminal, put the key in the variable first:</p>
-          <Snippet
-            label="Terminal"
-            text={`export OPEN_DESIGN_KEY='${key}'\ncodex mcp add open-design --url ${url} --bearer-token-env-var OPEN_DESIGN_KEY`}
-          />
-          <p>
-            ChatGPT on the web does not read this file. Its plugins accept OAuth
-            or no sign-in only, so use Codex inside the ChatGPT app with the key
-            above.
-          </p>
-        </>
-      )}
-      {client === "VS Code" && (
-        <>
-          <p>
-            Add the server to <code>.vscode/mcp.json</code> in your workspace.
-          </p>
-          <Snippet label=".vscode/mcp.json" text={json("servers", "http")} code />
-        </>
-      )}
-      {client === "Other" && (
-        <>
-          <p>
-            Any client with Streamable HTTP and custom headers needs three
-            values.
-          </p>
-          <dl className="fields">
-            <dt>Transport</dt>
-            <dd>Streamable HTTP</dd>
-            <dt>URL</dt>
-            <dd>
-              <code>{url}</code>
-              <CopyButton text={url} label="Copy URL" icon />
-            </dd>
-            <dt>Header</dt>
-            <dd>
-              <code>Authorization: {bearer}</code>
-              <CopyButton
-                text={`Authorization: ${bearer}`}
-                label="Copy header"
-                icon
-              />
-            </dd>
-          </dl>
-          <p>Most clients that read a JSON config accept this shape:</p>
-          <Snippet label="MCP config" text={json("mcpServers")} code />
-        </>
-      )}
-
-      <h3>3. Check that your agent can see</h3>
-      <p>
-        Reload the server in your client. It should list two tools,{" "}
-        <code>explore_elements</code> and <code>inspect_elements</code>. Then
-        send this in a fresh chat:
-      </p>
-      <Snippet label="Prompt" text={checkPrompt} />
-
-      <h3>If it does not connect</h3>
-      <dl className="help">
-        <dt>401 Unauthorized</dt>
-        <dd>
-          The header value must be <code>Bearer</code>, one space, then the
-          46-character key with nothing after it. Revoked keys are rejected.
-        </dd>
-        <dt>No tools appear</dt>
-        <dd>
-          Reload or restart the server in your client, then check that the URL
-          ends in <code>/mcp</code>.
-        </dd>
-        <dt>Text but no pictures</dt>
-        <dd>
-          Your client or model does not pass MCP image blocks. Switch to a
-          vision-capable model.
-        </dd>
-      </dl>
-      <a href="#library" className="btn">
-        Browse library <ArrowRight />
-      </a>
-    </main>
-  );
-}
-
 function App() {
-  const [page, go] = useState(location.hash);
+  const [route, go] = useState(location.hash);
+  const [page = "", query] = route.split("?");
+  const params = new URLSearchParams(query);
   const inConsole = consolePages.includes(page);
-  const [menu, toggle] = useState(false);
   useEffect(() => {
-    const update = () => {
+    function update() {
       go(location.hash);
-      toggle(false);
-    };
+    }
     window.addEventListener("hashchange", update);
     return () => {
       window.removeEventListener("hashchange", update);
@@ -1370,63 +951,47 @@ function App() {
   useEffect(() => {
     if (page === "#how") document.getElementById("how")?.scrollIntoView();
     else window.scrollTo(0, 0);
-  }, [page]);
+  }, [route, page]);
   return (
     <>
       <header>
         <div className="wrap row">
-          <a
-            className="brand"
-            href="#"
-            onClick={() => {
-              toggle(false);
-            }}
-          >
+          <a className="brand" href="#">
             <svg viewBox="0 0 36 36" aria-hidden="true">
               <path d="M1 10 18 1l17 9-17 9zM1 18l5-2.7 12 6.4 12-6.4 5 2.7-17 9zM1 26l5-2.7 12 6.4 12-6.4 5 2.7-17 9z" />
             </svg>
             Open Design
           </a>
-          <nav
-            className={menu ? "open" : ""}
-            onClick={() => {
-              toggle(false);
-            }}
-          >
-            <a href="#library">Library</a>
-            <a href="#how">How it works</a>
-            <a href="#connect">MCP setup</a>
-          </nav>
-          {!inConsole && (
+
+          <nav>
             <a
-              className="btn primary"
-              href="#console"
-              onClick={() => {
-                toggle(false);
-              }}
+              aria-current={page === "#library" ? "page" : undefined}
+              href="#library"
             >
-              Open console
-              <ArrowUpRight />
+              Library
             </a>
-          )}
-          <button
-            className="mobile"
-            aria-expanded={menu}
-            aria-label="Navigation"
-            onClick={() => {
-              toggle(!menu);
-            }}
-          >
-            {menu ? <X /> : <Menu />}
-          </button>
+            <a
+              aria-current={page === "#connect" ? "page" : undefined}
+              href="#connect"
+            >
+              MCP setup
+            </a>
+            <a
+              aria-current={inConsole ? "page" : undefined}
+              className="btn"
+              href="#console"
+            >
+              Console <ArrowUpRight />
+            </a>
+          </nav>
         </div>
       </header>
       {inConsole ? (
         <Console page={page} Dialog={Dialog} />
       ) : page === "#library" || page === "#archive" ? (
-        <Library key={page} archive={page === "#archive"} />
+        <Library key={route} archive={page === "#archive"} params={params} />
       ) : page === "#connect" ? (
-        <Connect />
+        <Connect key={route} params={params} />
       ) : (
         <Landing />
       )}

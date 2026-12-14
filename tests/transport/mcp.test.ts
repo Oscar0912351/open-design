@@ -148,13 +148,14 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
     }
   });
 
-  it("lists exactly two read-only tools, browses with real decoded image blocks, and inspects two chosen IDs in exact order", async () => {
+  it("lists exactly three read-only tools, browses with real decoded image blocks, and inspects two chosen IDs in exact order", async () => {
     const { client, transport } = await createClient(trial);
     try {
       const listed = await client.listTools();
       expect(listed.tools.map((t) => t.name).sort()).toEqual([
         "explore_elements",
         "inspect_elements",
+        "suggest_directions",
       ]);
 
       // 1. Visual index
@@ -271,6 +272,68 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
       ).toBe(0);
     } finally {
       await transport.close();
+      await client.close();
+    }
+  });
+
+  it("sends agent instructions, the design prompt and one direction sheet with three directions", async () => {
+    const { client } = await createClient();
+    try {
+      const instructions = client.getInstructions() ?? "";
+      expect(instructions).toContain("suggest_directions");
+      expect(instructions).toContain("inspect_elements");
+
+      const prompts = await client.listPrompts();
+      expect(prompts.prompts.map((p) => p.name)).toContain("design_with_references");
+      const prompt = await client.getPrompt({
+        name: "design_with_references",
+        arguments: { brief: "luxury hotel" },
+      });
+      expect(prompt.messages).toHaveLength(1);
+      const message = prompt.messages[0];
+      if (!message) throw new Error("Expected one prompt message");
+      expect(message.content).toMatchObject({ type: "text" });
+      expect((message.content as { text: string }).text.startsWith("Design brief: luxury hotel")).toBe(true);
+
+      const directions = await client.callTool({
+        name: "suggest_directions",
+        arguments: { brief: "Exclusive minimal architecture studio" },
+      });
+      const blocks = directions.content as Array<{
+        type: string;
+        data?: string;
+        mimeType?: string;
+        text?: string;
+      }>;
+      const images = extractImages(blocks);
+      expect(images).toHaveLength(1);
+      expect(images[0]?.mimeType).toBe("image/png");
+      const sheet = await sharp(Buffer.from(images[0]?.data ?? "", "base64")).metadata();
+      expect(sheet.format).toBe("png");
+      expect(sheet.width).toBeLessThanOrEqual(1536);
+      expect(sheet.height).toBeLessThanOrEqual(1536);
+
+      const text = blocks.filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n");
+      for (const letter of ["A.", "B.", "C."]) expect(text).toContain(letter);
+
+      const structured = directions.structuredContent as Record<string, unknown> & {
+        directions: unknown[];
+      };
+      expect(structured.directions).toHaveLength(3);
+      expect(structured).not.toHaveProperty("records");
+      expect(JSON.stringify(structured)).not.toContain("iVBORw0KGgo");
+
+      const bad = await client.callTool({ name: "suggest_directions", arguments: { brief: "x" } });
+      expect(bad.isError).toBe(true);
+
+      const textOnly = await client.callTool({
+        name: "suggest_directions",
+        arguments: { brief: "editorial serif", images: false },
+      });
+      expect(
+        extractImages(textOnly.content as Array<{ type: string; data?: string; mimeType?: string }>),
+      ).toHaveLength(0);
+    } finally {
       await client.close();
     }
   });

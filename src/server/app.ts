@@ -102,6 +102,7 @@ export function buildApp(config: AppConfig): FastifyInstance {
       });
     }
 
+    let inspected: string[] = [];
     if (key) {
       const start = performance.now();
       reply.raw.once("finish", () => {
@@ -111,6 +112,7 @@ export function buildApp(config: AppConfig): FastifyInstance {
             request.body,
             reply.raw.statusCode,
             performance.now() - start,
+            inspected,
           );
         } catch {
           request.log.error("MCP request accounting failed");
@@ -124,7 +126,9 @@ export function buildApp(config: AppConfig): FastifyInstance {
       });
     }
 
-    const mcpServer = createOpenDesignMcpServer(config.repository);
+    const mcpServer = createOpenDesignMcpServer(config.repository, (ids) => {
+      inspected = ids;
+    });
     const transport = new StreamableHTTPServerTransport({
       enableJsonResponse: true,
     });

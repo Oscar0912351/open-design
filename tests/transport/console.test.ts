@@ -99,7 +99,9 @@ it("keeps Central's browser identity across verification and later sign-ins", as
     });
     expect(verified.statusCode).toBe(200);
     expect(sentCookies(1)).toBe(device);
-    expect(JSON.parse(central.mock.calls[1]?.[1]?.body as string)).toMatchObject({
+    expect(
+      JSON.parse(central.mock.calls[1]?.[1]?.body as string),
+    ).toMatchObject({
       trustDevice: true,
     });
     expect(verified.cookies).toContainEqual(
@@ -237,7 +239,7 @@ it("accounts for real MCP traffic per owner and revokes only the selected key", 
     }
     const a = await create("studio"),
       b = await create("editor");
-    async function call(secret: string) {
+    async function call(secret: string, inspect = false) {
       const response = await fetch(`${address}/mcp`, {
         method: "POST",
         headers: {
@@ -249,10 +251,15 @@ it("accounts for real MCP traffic per owner and revokes only the selected key", 
           jsonrpc: "2.0",
           id: 1,
           method: "tools/call",
-          params: {
-            name: "explore_elements",
-            arguments: { query: "private search", images: false },
-          },
+          params: inspect
+            ? {
+                name: "inspect_elements",
+                arguments: { ids: ["el-hero-01"], view: "crop", images: false },
+              }
+            : {
+                name: "explore_elements",
+                arguments: { query: "private search", images: false },
+              },
         }),
       });
       if (response.ok)
@@ -260,7 +267,16 @@ it("accounts for real MCP traffic per owner and revokes only the selected key", 
       return response.status;
     }
     expect(await call(a.secret)).toBe(200);
+    expect(await call(a.secret, true)).toBe(200);
     const list = await app.inject({ url: "/api/console", headers: first });
+    expect(list.json()).toMatchObject({
+      history: [{ references: ["el-hero-01"] }, { references: [] }],
+    });
+    expect(
+      (
+        await app.inject({ url: "/api/console?key=" + b.id, headers: first })
+      ).json(),
+    ).toMatchObject({ history: [] });
     expect(list.body).toContain("explore_elements");
     expect(list.body).not.toContain(a.secret);
     expect(list.body).not.toContain("private search");

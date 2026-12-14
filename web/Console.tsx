@@ -1,6 +1,9 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import {
   Activity,
+  FolderOpen,
+  Settings,
+  Monitor,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -11,16 +14,27 @@ import {
   Plus,
   RefreshCw,
 } from "lucide-react";
+import {
+  ClientSelect,
+  preferredClient,
+  readSaved,
+  samples,
+  type Sample,
+  readCollections,
+} from "./shared";
 import "./console.css";
 
 export const consolePages = [
   "#console",
   "#keys",
+  "#agents",
+  "#collections",
+  "#settings",
   "#requests",
   "#verify",
   "#login-error",
 ];
-type Session = {
+export type Session = {
   mode: "central" | "preview" | "unavailable";
   name: string | null;
 };
@@ -38,10 +52,12 @@ type RequestRow = {
   at: number;
   name: string;
   operation: string;
+  references: string[];
+  suffix: string;
   status: number;
   duration: number;
 };
-type Data = {
+export type Data = {
   keys: Key[];
   history: RequestRow[];
   more: boolean;
@@ -64,13 +80,16 @@ const date = (value: number) =>
     second: "2-digit",
   });
 const links = [
-  ["#console", "Dashboard", LayoutDashboard],
+  ["#console", "Overview", LayoutDashboard],
+  ["#agents", "Agents", Monitor],
   ["#keys", "API keys", KeyRound],
-  ["#requests", "Requests", Activity],
+  ["#requests", "Activity", Activity],
+  ["#collections", "Collections", FolderOpen],
+  ["#settings", "Settings", Settings],
 ] as const;
 
 class Expired extends Error {}
-async function api<T>(path: string, method = "GET", body?: object) {
+export async function api<T>(path: string, method = "GET", body?: object) {
   const response = await fetch(`/api/${path}`, {
     method,
     ...(body
@@ -85,6 +104,125 @@ async function api<T>(path: string, method = "GET", body?: object) {
   return (await response.json()) as T;
 }
 
+function Collections() {
+  try {
+    const saved = readSaved();
+    const folders = readCollections();
+    return (
+      <>
+        <p>
+          Saved in this browser. Use the folder icon on a library reference to
+          create a collection.
+        </p>
+        <div className="collection-list">
+          {[{ name: "Bookmarks", ids: saved }, ...folders].map((f, i) => (
+            <a
+              key={i}
+              href={
+                i === 0
+                  ? "#library?view=saved"
+                  : "#library?collection=" + encodeURIComponent(f.name)
+              }
+            >
+              <div>
+                <h3>{f.name}</h3>
+                <small>{f.ids.length} saved</small>
+              </div>
+              <ArrowRight />
+            </a>
+          ))}
+        </div>
+        <a className="btn primary" href="#library">
+          Browse library <ArrowRight />
+        </a>
+      </>
+    );
+  } catch {
+    return (
+      <p role="alert">
+        Couldn’t open collections. Check your browser’s local storage settings.
+      </p>
+    );
+  }
+}
+function Preferences({ session }: { session: Session }) {
+  const [client, set] = useState(preferredClient);
+  const [message, tell] = useState("");
+  return (
+    <>
+      <div className="settings">
+        <h3>{session.name}</h3>
+        <p>
+          {session.mode === "preview"
+            ? "Local preview workspace"
+            : "Signed in with OSSI Central"}
+        </p>
+      </div>
+      <div className="settings">
+        <h3>Default client</h3>
+        <p>Choose the first client shown in MCP setup on this browser.</p>
+        <ClientSelect
+          client={client}
+          choose={(c) => {
+            try {
+              localStorage.setItem("od-client", c);
+              set(c);
+              tell("Preference saved.");
+            } catch {
+              tell("Couldn’t save your preference in this browser.");
+            }
+          }}
+        />
+        <small role="status">{message}</small>
+      </div>
+    </>
+  );
+}
+function Agents({
+  data,
+  activity,
+}: {
+  data: Data;
+  activity: (key: string) => void;
+}) {
+  const keys = data.keys.filter((k) => !k.revoked);
+  return (
+    <>
+      <p>
+        Each active key represents one connection. Use a separate key per client
+        to distinguish their traffic.
+      </p>
+      {keys.map((k) => (
+        <div className="keyrow" key={k.id}>
+          <div>
+            <h3>{k.name}</h3>
+            <code>•••••{k.suffix}</code>
+          </div>
+          <div>
+            {k.calls} requests
+            <small>
+              {k.lastUsed
+                ? "Last used " + date(k.lastUsed)
+                : "Waiting for first request"}
+            </small>
+          </div>
+          <button
+            className="btn"
+            onClick={() => {
+              activity(k.id);
+            }}
+          >
+            View activity <ArrowRight />
+          </button>
+        </div>
+      ))}
+      {!keys.length && <p>No active keys yet.</p>}
+      <a className="btn primary" href="#connect">
+        Connect agent <ArrowRight />
+      </a>
+    </>
+  );
+}
 function History({ rows }: { rows: RequestRow[] }) {
   if (!rows.length)
     return (
@@ -114,8 +252,31 @@ function History({ rows }: { rows: RequestRow[] }) {
             <tr key={r.id}>
               <td>
                 <code>{r.operation}</code>
+                {!!r.references.length && (
+                  <div className="thumbs">
+                    {r.references.map((id) => (
+                      <a
+                        key={id}
+                        href={"#library?ref=" + encodeURIComponent(id)}
+                        title={id}
+                      >
+                        <img
+                          alt={"Inspect " + id}
+                          loading="lazy"
+                          src={
+                            "/api/samples/" +
+                            encodeURIComponent(id) +
+                            "/original"
+                          }
+                        />
+                      </a>
+                    ))}
+                  </div>
+                )}
               </td>
-              <td>{r.name}</td>
+              <td title={r.name}>
+                {r.name} · {r.suffix}
+              </td>
               <td>
                 <span className={r.status >= 400 ? "bad" : "good"}>
                   {r.status}
@@ -130,7 +291,102 @@ function History({ rows }: { rows: RequestRow[] }) {
     </div>
   );
 }
+function RecentReferences({ rows }: { rows: RequestRow[] }) {
+  const counts = new Map<string, number>();
+  for (const row of rows)
+    for (const id of row.references) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const ids = [...counts.keys()]
+    .sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0))
+    .slice(0, 3)
+    .join(",");
+  const [refs, set] = useState<Sample[]>();
+  const [failed, fail] = useState(false);
+  useEffect(() => {
+    if (!ids) return;
+    const ctrl = new AbortController();
+    void samples("/api/samples?ids=" + encodeURIComponent(ids), ctrl.signal)
+      .then((result) => {
+        if (!ctrl.signal.aborted) set(result);
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) fail(true);
+      });
+    return () => {
+      ctrl.abort();
+    };
+  }, [ids]);
+  if (!ids) return null;
+  return (
+    <section className="most-viewed">
+      <div className="row">
+        <h3>Inspected by your agents</h3>
+        <small>Recent activity</small>
+      </div>
+      {failed ? (
+        <p role="alert">Couldn’t load references. Refresh to try again.</p>
+      ) : !refs ? (
+        <p role="status">Loading references…</p>
+      ) : !refs.length ? (
+        <p>References unavailable.</p>
+      ) : (
+        <div className="recent-covers">
+          {ids.split(",").map((id) => {
+            const x = refs.find((r) => r.id === id);
+            if (!x) return null;
+            return (
+              <a key={id} href={"#library?ref=" + encodeURIComponent(id)}>
+                <img
+                  alt={x.title}
+                  src={"/api/samples/" + encodeURIComponent(id) + "/original"}
+                />
+                <b>{x.title.replace(/ \/ Landing page$/, "")}</b>
+                <small>
+                  {x.source.owner ?? x.source.title} · {counts.get(id)}×
+                </small>
+              </a>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
 function Overview({ data }: { data: Data }) {
+  if (!data.history.length) {
+    const key = data.keys.find((k) => !k.revoked);
+    return (
+      <section className="onboard">
+        <span className="eyebrow">Getting started</span>
+        <h2>
+          {key ? (
+            <>
+              Make your <em>first request.</em>
+            </>
+          ) : (
+            <>
+              Connect your <em>first agent.</em>
+            </>
+          )}
+        </h2>
+        <p>
+          {key
+            ? "Add your key to your client, then run the visual test. Your first request will appear here."
+            : "Create a read-only key, add Open Design to your client and check that your agent receives images."}
+        </p>
+        <a className="btn primary" href="#connect">
+          Set up MCP <ArrowRight />
+        </a>
+        <div className="first-links">
+          <a href="#keys">
+            API keys <small>{key ? key.name : "No active keys"}</small>
+          </a>
+          <a href="#requests">
+            Activity <small>Waiting for first request</small>
+          </a>
+        </div>
+      </section>
+    );
+  }
   const days = Array.from({ length: 7 }, (_, i) => {
     const day = new Date(Date.now() - (6 - i) * 86400000)
       .toISOString()
@@ -171,6 +427,7 @@ function Overview({ data }: { data: Data }) {
         </div>
         <small>Last 7 days · UTC</small>
       </section>
+      <RecentReferences rows={data.history} />
       {!data.keys.some((k) => !k.revoked) && (
         <div className="first-key row">
           <div>
@@ -218,7 +475,7 @@ export function Console({ page, Dialog }: Props) {
   }
   useEffect(() => {
     close();
-    choose("");
+    if (page !== "#requests") choose("");
     paginate([]);
     fail("");
   }, [page]);
@@ -233,6 +490,19 @@ export function Console({ page, Dialog }: Props) {
         controller.signal.throwIfAborted();
         setSession(user);
         if (user.name) {
+          if (page === "#console") {
+            let resume: string | null = null;
+            try {
+              resume = sessionStorage.getItem("od-resume");
+              sessionStorage.removeItem("od-resume");
+            } catch {
+              console.warn("Could not resume MCP setup");
+            }
+            if (resume?.startsWith("#connect?")) {
+              location.hash = resume;
+              return;
+            }
+          }
           const result = await api<Data>(`console?${query.toString()}`);
           controller.signal.throwIfAborted();
           setData(result);
@@ -406,7 +676,7 @@ export function Console({ page, Dialog }: Props) {
             <a
               key={url}
               aria-current={
-                page === url || (!requests && !keys && url === "#console")
+                page === url || (page === "#verify" && url === "#console")
                   ? "page"
                   : undefined
               }
@@ -434,7 +704,7 @@ export function Console({ page, Dialog }: Props) {
       </aside>
       <section>
         <div className="row">
-          <h1>{keys ? "API keys" : requests ? "Requests" : "Dashboard"}</h1>
+          <h1>{links.find(([url]) => url === page)?.[1] ?? "Overview"}</h1>
           {keys ? (
             <button
               className="btn primary"
@@ -457,6 +727,18 @@ export function Console({ page, Dialog }: Props) {
           ) : (
             <p role="status">Loading activity…</p>
           )
+        ) : page === "#agents" ? (
+          <Agents
+            data={data}
+            activity={(id) => {
+              choose(id);
+              location.hash = "requests";
+            }}
+          />
+        ) : page === "#settings" ? (
+          <Preferences session={session} />
+        ) : page === "#collections" ? (
+          <Collections />
         ) : keys ? (
           <>
             <p>
@@ -508,7 +790,8 @@ export function Console({ page, Dialog }: Props) {
           <>
             <p>
               Authenticated MCP traffic, including connection and tool
-              discovery. Status is the HTTP response.
+              discovery. Status is the HTTP response. Previews cover the latest
+              500 inspections on this server and clear on restart.
             </p>
             <select
               aria-label="Filter by key"
@@ -578,14 +861,16 @@ export function Console({ page, Dialog }: Props) {
                 <button
                   className="btn"
                   onClick={() => {
-                    void navigator.clipboard.writeText(secret).then(
-                      () => {
-                        setCopy("Copied");
-                      },
-                      () => {
-                        setCopy("Select and copy the key manually.");
-                      },
-                    );
+                    void Promise.resolve()
+                      .then(() => navigator.clipboard.writeText(secret))
+                      .then(
+                        () => {
+                          setCopy("Copied");
+                        },
+                        () => {
+                          setCopy("Select and copy the key manually.");
+                        },
+                      );
                   }}
                 >
                   {copy === "Copied" ? <Check /> : <Copy />}Copy key

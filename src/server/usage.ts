@@ -9,13 +9,15 @@ const rpc = z.object({
     "initialize",
     "notifications/initialized",
     "tools/list",
+    "prompts/list",
+    "prompts/get",
     "ping",
     "tools/call",
   ]),
   params: z.unknown().optional(),
 });
 const tool = z.object({
-  name: z.enum(["explore_elements", "inspect_elements"]),
+  name: z.enum(["explore_elements", "inspect_elements", "suggest_directions"]),
 });
 
 function operation(body: unknown) {
@@ -27,6 +29,8 @@ function operation(body: unknown) {
 
 export class Usage {
   private db: DatabaseSync;
+  // Only successful catalog IDs, never prompts or images. Previews expire on restart.
+  private readonly previews = new Map<number, string[]>();
   constructor(file: string) {
     this.db = new DatabaseSync(file);
     this.db.exec(`
@@ -71,12 +75,24 @@ export class Usage {
       .get(digest(value));
     return typeof key?.id === "string" ? key.id : undefined;
   }
-  record(id: string, body: unknown, status: number, duration: number) {
-    this.db
+  record(
+    id: string,
+    body: unknown,
+    status: number,
+    duration: number,
+    inspected: string[] = [],
+  ) {
+    const result = this.db
       .prepare(
         "INSERT INTO requests(key_id,at,operation,status,duration) VALUES(?,?,?,?,?)",
       )
       .run(id, Date.now(), operation(body), status, Math.round(duration));
+    if (inspected.length && status >= 200 && status < 300) {
+      this.previews.set(Number(result.lastInsertRowid), inspected.slice(0, 3));
+      const oldest = this.previews.keys().next().value;
+      if (this.previews.size > 500 && oldest !== undefined)
+        this.previews.delete(oldest);
+    }
   }
   summary(owner: string, before: number, key: string) {
     const keys = this.db
@@ -87,7 +103,7 @@ export class Usage {
       .all(owner);
     const history = this.db
       .prepare(
-        `SELECT r.id,name,at,operation,status,duration FROM requests r JOIN agent_keys k ON k.id=r.key_id
+        `SELECT r.id,name,suffix,at,operation,status,duration FROM requests r JOIN agent_keys k ON k.id=r.key_id
       WHERE owner=? AND r.id<? AND (?='' OR k.id=?) ORDER BY r.id DESC LIMIT 26`,
       )
       .all(owner, before, key, key);
@@ -99,7 +115,10 @@ export class Usage {
       .all(owner, Date.now() - 7 * 86400000);
     return {
       keys,
-      history: history.slice(0, 25),
+      history: history.slice(0, 25).map((row) => ({
+        ...row,
+        references: this.previews.get(Number(row.id)) ?? [],
+      })),
       more: history.length > 25,
       daily,
     };

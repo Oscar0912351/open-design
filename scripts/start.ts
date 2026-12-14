@@ -1,4 +1,5 @@
-import { mkdirSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ManifestCatalogRepository } from "../src/catalog/manifestAdapter.js";
 import { buildApp } from "../src/server/app.js";
@@ -24,8 +25,23 @@ const repository = await ManifestCatalogRepository.fromFile(
   path.resolve("fixtures/pages.json"),
 );
 mkdirSync(".local", { recursive: true, mode: 0o700 });
+// Seals new agent keys so their owner can reveal them after verification.
+function sealKey() {
+  const env = process.env.OPEN_DESIGN_KEY_SECRET?.trim();
+  if (env) return Buffer.from(env, "base64");
+  const file = preview ? ".local/preview.key" : ".local/console.key";
+  try {
+    return Buffer.from(readFileSync(file, "utf8").trim(), "base64");
+  } catch {
+    const key = randomBytes(32);
+    writeFileSync(file, key.toString("base64"), { mode: 0o600, flag: "wx" });
+    console.warn(`Created ${file}. Keep it with the database to reveal keys.`);
+    return key;
+  }
+}
 const usage = new Usage(
   preview ? ".local/preview.sqlite" : ".local/console.sqlite",
+  sealKey(),
 );
 const app = buildApp({ repository, usage, logger: true });
 app.addHook("onClose", (_app, done) => {

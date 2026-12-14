@@ -8,9 +8,11 @@ import {
   ArrowUpRight,
   Check,
   Copy,
+  Eye,
   KeyRound,
   LayoutDashboard,
   LogOut,
+  Pencil,
   Plus,
   RefreshCw,
 } from "lucide-react";
@@ -37,6 +39,7 @@ export const consolePages = [
 export type Session = {
   mode: "central" | "preview" | "unavailable";
   name: string | null;
+  avatarUrl: string | null;
 };
 type Key = {
   id: string;
@@ -44,6 +47,7 @@ type Key = {
   suffix: string;
   created: number;
   revoked: number | null;
+  revealable: boolean;
   lastUsed: number | null;
   calls: number;
 };
@@ -88,7 +92,24 @@ const links = [
   ["#settings", "Settings", Settings],
 ] as const;
 
+const providers = ["Google", "GitHub", "Discord"];
+type Modal =
+  | "create"
+  | {
+      action: "revoke" | "rename" | "show" | "verify" | "unavailable";
+      key: Key;
+      provider?: string | null;
+    };
+
 class Expired extends Error {}
+class Failed extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: unknown,
+  ) {
+    super("Request failed");
+  }
+}
 export async function api<T>(path: string, method = "GET", body?: object) {
   const response = await fetch(`/api/${path}`, {
     method,
@@ -100,7 +121,8 @@ export async function api<T>(path: string, method = "GET", body?: object) {
       : {}),
   });
   if (response.status === 401) throw new Expired();
-  if (!response.ok) throw new Error("Request failed");
+  if (!response.ok)
+    throw new Failed(response.status, await response.json().catch(() => null));
   return (await response.json()) as T;
 }
 
@@ -454,11 +476,12 @@ function Overview({ data }: { data: Data }) {
 
 export function Console({ page, Dialog }: Props) {
   const [session, setSession] = useState<Session>();
+  const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
   const [data, setData] = useState<Data>();
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
   const [revision, reload] = useState(0);
-  const [modal, open] = useState<"create" | Key>();
+  const [modal, open] = useState<Modal>();
   const [secret, reveal] = useState("");
   const [name, rename] = useState("");
   const [copy, setCopy] = useState("");
@@ -500,7 +523,7 @@ export function Console({ page, Dialog }: Props) {
             } catch {
               console.warn("Could not resume MCP setup");
             }
-            if (resume?.startsWith("#connect?")) {
+            if (resume?.startsWith("#connect?") || resume === "#keys") {
               location.hash = resume;
               return;
             }
@@ -522,6 +545,60 @@ export function Console({ page, Dialog }: Props) {
     fail("");
     reload((v) => v + 1);
   }
+  function expire() {
+    close();
+    setSession(undefined);
+    refresh();
+  }
+  async function showKey(key: Key) {
+    fail("");
+    wait(true);
+    try {
+      const result = await api<{ secret: string }>(
+        `keys/${key.id}/reveal`,
+        "POST",
+      );
+      reveal(result.secret);
+      open({ action: "show", key });
+    } catch (e) {
+      if (e instanceof Expired) expire();
+      else if (e instanceof Failed && e.status === 403) {
+        const body = e.body as { provider?: string | null } | null;
+        open({ action: "verify", key, provider: body?.provider ?? null });
+      } else if (e instanceof Failed && e.status === 409)
+        open({ action: "unavailable", key });
+      else fail("Could not reveal this key. Please try again.");
+    } finally {
+      wait(false);
+    }
+  }
+  function verifyThenShow(key: Key, provider: string) {
+    try {
+      sessionStorage.setItem("od-resume", "#keys");
+      sessionStorage.setItem(
+        "od-reveal",
+        JSON.stringify({ id: key.id, at: Date.now() }),
+      );
+    } catch {
+      console.warn("Could not remember the key to reveal");
+    }
+    location.href = `/api/login/${provider.toLowerCase()}`;
+  }
+  useEffect(() => {
+    if (!keys || !data) return;
+    let pending: { id?: string; at?: number } | null = null;
+    try {
+      pending = JSON.parse(sessionStorage.getItem("od-reveal") ?? "null") as {
+        id?: string;
+        at?: number;
+      } | null;
+      sessionStorage.removeItem("od-reveal");
+    } catch {
+      console.warn("Could not resume revealing a key");
+    }
+    const key = data.keys.find((k) => k.id === pending?.id);
+    if (key && Date.now() - (pending?.at ?? 0) < 600000) void showKey(key);
+  }, [keys, data]);
   async function act(action: () => Promise<void>) {
     fail("");
     wait(true);
@@ -529,11 +606,8 @@ export function Console({ page, Dialog }: Props) {
       await action();
       refresh();
     } catch (e) {
-      if (e instanceof Expired) {
-        close();
-        setSession(undefined);
-        refresh();
-      } else
+      if (e instanceof Expired) expire();
+      else
         fail(
           page === "#verify"
             ? "Verification failed. Check your code or restart sign-in."
@@ -647,7 +721,7 @@ export function Console({ page, Dialog }: Props) {
           ) : (
             <>
               <p>Sign in with OSSI Central</p>
-              {["Google", "GitHub", "Discord"].map((p) => (
+              {providers.map((p) => (
                 <a
                   key={p}
                   href={`/api/login/${p.toLowerCase()}`}
@@ -677,7 +751,20 @@ export function Console({ page, Dialog }: Props) {
     <main className="wrap console">
       <aside>
         <div className="identity">
-          <span>{session.name.slice(0, 1).toUpperCase()}</span>
+          {session.avatarUrl && session.avatarUrl !== failedAvatar ? (
+            <img
+              src={session.avatarUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={() => {
+                setFailedAvatar(session.avatarUrl);
+              }}
+            />
+          ) : (
+            <span aria-hidden="true">
+              {session.name.slice(0, 1).toUpperCase()}
+            </span>
+          )}
           {session.name}
         </div>
         <div className="links">
@@ -781,15 +868,40 @@ export function Console({ page, Dialog }: Props) {
                   {k.revoked ? (
                     <small>Revoked {date(k.revoked)}</small>
                   ) : (
-                    <button
-                      className="btn bad"
-                      disabled={busy}
-                      onClick={() => {
-                        open(k);
-                      }}
-                    >
-                      Revoke
-                    </button>
+                    <div className="keyactions">
+                      {k.revealable && (
+                        <button
+                          className="btn"
+                          disabled={busy}
+                          onClick={() => {
+                            void showKey(k);
+                          }}
+                        >
+                          <Eye />
+                          Reveal
+                        </button>
+                      )}
+                      <button
+                        className="btn"
+                        disabled={busy}
+                        onClick={() => {
+                          rename(k.name);
+                          open({ action: "rename", key: k });
+                        }}
+                      >
+                        <Pencil />
+                        Rename
+                      </button>
+                      <button
+                        className="btn bad"
+                        disabled={busy}
+                        onClick={() => {
+                          open({ action: "revoke", key: k });
+                        }}
+                      >
+                        Revoke
+                      </button>
+                    </div>
                   )}
                 </div>
               ))
@@ -849,11 +961,17 @@ export function Console({ page, Dialog }: Props) {
       {modal && (
         <Dialog
           title={
-            secret
-              ? "Save your API key"
-              : modal === "create"
-                ? "Create API key"
-                : "Revoke key?"
+            modal === "create"
+              ? secret
+                ? "Save your API key"
+                : "Create API key"
+              : {
+                  show: modal.key.name,
+                  rename: "Rename key",
+                  verify: "Confirm it’s you",
+                  unavailable: "Key can’t be shown",
+                  revoke: "Revoke key?",
+                }[modal.action]
           }
           close={() => {
             if (!busy) close();
@@ -863,8 +981,9 @@ export function Console({ page, Dialog }: Props) {
             {secret ? (
               <>
                 <p>
-                  This key won’t be shown again. Save it in your client’s secret
-                  store.
+                  {modal === "create"
+                    ? "Save it in your client’s secret store. You can reveal it again after confirming it’s you."
+                    : "Keep this key private. Anyone with it can read the library as you."}
                 </p>
                 <code>{secret}</code>
                 <button
@@ -919,10 +1038,102 @@ export function Console({ page, Dialog }: Props) {
                   Create read-only key
                 </button>
               </form>
+            ) : modal.action === "rename" ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void act(async () => {
+                    await api(`keys/${modal.key.id}`, "PATCH", { name });
+                    close();
+                  });
+                }}
+              >
+                <label>
+                  Key name
+                  <input
+                    required
+                    maxLength={60}
+                    value={name}
+                    onChange={(e) => {
+                      rename(e.target.value);
+                    }}
+                  />
+                </label>
+                <button
+                  className="btn primary"
+                  disabled={
+                    busy || !name.trim() || name.trim() === modal.key.name
+                  }
+                >
+                  Save name
+                </button>
+              </form>
+            ) : modal.action === "verify" ? (
+              session.mode === "preview" ? (
+                <>
+                  <p>
+                    Revealing a key needs a recent sign-in. Confirm the local
+                    workspace again to continue.
+                  </p>
+                  <button
+                    className="btn primary"
+                    disabled={busy}
+                    onClick={() => {
+                      void (async () => {
+                        try {
+                          await api("preview", "POST");
+                        } catch {
+                          fail("Could not confirm. Please try again.");
+                          return;
+                        }
+                        await showKey(modal.key);
+                      })();
+                    }}
+                  >
+                    Confirm and reveal
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>
+                    Revealing a key needs a recent sign-in. OSSI Central lets a
+                    browser you trust straight through and asks for your
+                    authenticator code otherwise.
+                  </p>
+                  {providers
+                    .filter(
+                      (p) =>
+                        !modal.provider || p.toLowerCase() === modal.provider,
+                    )
+                    .map((p) => (
+                      <button
+                        key={p}
+                        className="btn primary"
+                        onClick={() => {
+                          verifyThenShow(modal.key, p);
+                        }}
+                      >
+                        Continue with {p}
+                        <ArrowUpRight />
+                      </button>
+                    ))}
+                </>
+              )
+            ) : modal.action === "unavailable" ? (
+              <>
+                <p>
+                  <b>{modal.key.name}</b> was created before keys could be
+                  revealed, so only its last characters are stored. Create a new
+                  key if you lost this one, then revoke it.
+                </p>
+                <button className="btn primary" onClick={close}>
+                  Done
+                </button>
+              </>
             ) : (
               <>
                 <p>
-                  Clients using <b>{modal.name}</b> will immediately lose
+                  Clients using <b>{modal.key.name}</b> will immediately lose
                   access. This cannot be undone.
                 </p>
                 <button
@@ -930,7 +1141,7 @@ export function Console({ page, Dialog }: Props) {
                   disabled={busy}
                   onClick={() => {
                     void act(async () => {
-                      await api(`keys/${modal.id}`, "DELETE");
+                      await api(`keys/${modal.key.id}`, "DELETE");
                       close();
                     });
                   }}

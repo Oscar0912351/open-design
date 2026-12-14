@@ -49,6 +49,15 @@ are lost on restart. Logging out of Open Design does not revoke agent keys.
 Single-process storage: persist and privately back up `.local/console.sqlite`
 using a SQLite-aware backup. Preview uses `.local/preview.sqlite` instead.
 The database contains key digests, names, suffixes and request metadata.
+New keys are also sealed with AES-256-GCM so their owner can rename and reveal
+them. Revealing requires a Central sign-in within the last five minutes;
+otherwise the console sends the owner through Central again, which lets a
+trusted browser through and asks for 2FA otherwise. Set
+`OPEN_DESIGN_KEY_SECRET` (32 bytes, base64) to keep the sealing key out of
+the volume. Without it, `.local/console.key` is created once; anyone with
+both that file and the database can read sealed keys, so back them up apart.
+Losing the sealing key only disables reveal. Keys created before sealing
+cannot be revealed.
 History is retained until an operator implements a retention policy.
 No legacy database, logs, assets or keys are imported.
 

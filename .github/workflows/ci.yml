@@ -25,9 +25,31 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
+      # The three checks do not touch each other, so run them at the same time.
+      # Full output is printed after all three finish, one group per check.
+      - name: Run typecheck, lint and tests in parallel
+        shell: bash
+        run: |
+          npm run typecheck > "$RUNNER_TEMP/typecheck.log" 2>&1 & p1=$!
+          npm run lint > "$RUNNER_TEMP/lint.log" 2>&1 & p2=$!
+          npm test > "$RUNNER_TEMP/test.log" 2>&1 & p3=$!
+          failed=0
+          for pair in "typecheck:$p1" "lint:$p2" "test:$p3"; do
+            name=${pair%%:*}
+            pid=${pair##*:}
+            if wait "$pid"; then
+              echo "::notice::$name passed"
+            else
+              failed=1
+              echo "::error::$name failed"
+            fi
+          done
+          for name in typecheck lint test; do
+            echo "::group::$name output"
+            cat "$RUNNER_TEMP/$name.log"
+            echo "::endgroup::"
+          done
+          exit "$failed"
       - run: npm run build
       - uses: docker/setup-buildx-action@v3
       # The image layer with production dependencies is reused from the Actions
@@ -67,13 +89,16 @@ jobs:
       group: open-design-production
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      # Stop before the ~400 MB download when a newer commit already won.
+      # Stop before the image download when a newer commit already won.
+      # gh is preinstalled on the runner, so no checkout is needed here.
       - name: Check this run still matches main
         id: current
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]; then
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$head" == "$GITHUB_SHA" ]]; then
             echo "match=true" >> "$GITHUB_OUTPUT"
           else
             echo "match=false" >> "$GITHUB_OUTPUT"
@@ -88,6 +113,7 @@ jobs:
         if: steps.current.outputs.match == 'true'
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           SSH_HOST: ${{ secrets.TRADER_SSH_HOST || '207.180.234.72' }}
           SSH_USER: ${{ secrets.TRADER_SSH_USER || 'root' }}
           SSH_KEY: ${{ secrets.TRADER_SSH_KEY }}
@@ -97,7 +123,7 @@ jobs:
             echo "::error::Set TRADER_SSH_KEY and TRADER_SSH_HOST_KEY in Open Design Actions secrets."
             exit 1
           fi
-          if [[ "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
             echo "::error::This run no longer matches main."
             exit 1
           fi

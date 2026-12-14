@@ -12,8 +12,8 @@ const headers = {
   host: new URL(registeredOrigin).host,
   origin: registeredOrigin,
 };
-const setup = () => {
-  const usage = new Usage(":memory:");
+const setup = (sealKey?: Buffer) => {
+  const usage = new Usage(":memory:", sealKey);
   const app = buildApp({ repository, usage });
   void app.register(consoleRoutes, { origin: registeredOrigin, usage });
   app.addHook("onClose", (_app, done) => {
@@ -24,6 +24,7 @@ const setup = () => {
 };
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 it("keeps Central's browser identity across verification and later sign-ins", async () => {
@@ -35,10 +36,21 @@ it("keeps Central's browser identity across verification and later sign-ins", as
     user: {
       userId: "admin",
       username: "admin",
+      avatarUrl: "https://avatars.githubusercontent.com/u/123?v=4",
       isAdmin: true,
       needsTerms: false,
       needsUsername: false,
     },
+    linkedProviders: [
+      {
+        provider: "google",
+        avatarUrl: "https://lh3.googleusercontent.com/a/1",
+      },
+      {
+        provider: "github",
+        avatarUrl: "https://avatars.githubusercontent.com/u/456",
+      },
+    ],
   };
   const central = vi
     .fn<typeof fetch>()
@@ -64,7 +76,12 @@ it("keeps Central's browser identity across verification and later sign-ins", as
     )
     .mockResolvedValueOnce(Response.json(profile))
     .mockResolvedValueOnce(Response.json({ accessToken: "test-only" }))
-    .mockResolvedValueOnce(Response.json(profile));
+    .mockResolvedValueOnce(
+      Response.json({
+        ...profile,
+        user: { ...profile.user, avatarUrl: null },
+      }),
+    );
   vi.stubGlobal("fetch", central);
   async function exchange(cookies: string) {
     const start = await app.inject({ url: "/api/login/github", headers });
@@ -80,6 +97,14 @@ it("keeps Central's browser identity across verification and later sign-ins", as
   }
   const sentCookies = (index: number) =>
     new Headers(central.mock.calls[index]?.[1]?.headers).get("cookie");
+  const sessionFor = async (cookies: { name: string; value: string }[]) => {
+    const cookie = cookies.find((c) => c.name === "__Host-od");
+    const result = await app.inject({
+      url: "/api/session",
+      headers: { ...headers, cookie: `__Host-od=${cookie?.value}` },
+    });
+    return result.json<{ avatarUrl: string | null }>();
+  };
   try {
     const { flow, response } = await exchange("other=ignored");
     expect(response.headers.location).toBe("/#verify");
@@ -98,6 +123,11 @@ it("keeps Central's browser identity across verification and later sign-ins", as
       payload: { code: "123456", trustDevice: true },
     });
     expect(verified.statusCode).toBe(200);
+    expect(await sessionFor(verified.cookies)).toEqual({
+      name: "admin",
+      mode: "central",
+      avatarUrl: profile.user.avatarUrl,
+    });
     expect(sentCookies(1)).toBe(device);
     expect(
       JSON.parse(central.mock.calls[1]?.[1]?.body as string),
@@ -122,6 +152,9 @@ it("keeps Central's browser identity across verification and later sign-ins", as
     const again = await exchange(`${device}; other=ignored; ${trust}`);
     expect(sentCookies(3)).toBe(`${device}; ${trust}`);
     expect(again.response.headers.location).toBe("/#console");
+    expect((await sessionFor(again.response.cookies)).avatarUrl).toBe(
+      profile.linkedProviders[1]?.avatarUrl,
+    );
   } finally {
     await app.close();
   }
@@ -292,6 +325,82 @@ it("accounts for real MCP traffic per owner and revokes only the selected key", 
     ).toBe(200);
     expect(await call(a.secret)).toBe(401);
     expect(await call(b.secret)).toBe(200);
+  } finally {
+    await app.close();
+  }
+});
+
+it("renames and reveals sealed keys only to their owner after a recent sign-in", async () => {
+  const app = setup(Buffer.alloc(32, 7));
+  try {
+    const owner = await login(app, "owner");
+    const other = await login(app, "other");
+    const created = (
+      await app.inject({
+        method: "POST",
+        url: "/api/keys",
+        headers: owner,
+        payload: { name: "studio" },
+      })
+    ).json<{ id: string; secret: string }>();
+    const url = `/api/keys/${created.id}`;
+    const rename = (headers: Record<string, string>) =>
+      app.inject({
+        method: "PATCH",
+        url,
+        headers,
+        payload: { name: " desk " },
+      });
+    expect((await rename(other)).statusCode).toBe(404);
+    expect((await rename(owner)).statusCode).toBe(200);
+    const list = await app.inject({ url: "/api/console", headers: owner });
+    expect(list.json()).toMatchObject({
+      keys: [{ name: "desk", revealable: true }],
+    });
+    expect(list.body).not.toContain(created.secret);
+    const reveal = (headers: Record<string, string>) =>
+      app.inject({ method: "POST", url: `${url}/reveal`, headers });
+    expect((await reveal(other)).statusCode).toBe(404);
+    expect((await reveal(owner)).json()).toEqual({ secret: created.secret });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 301000);
+    const stale = await reveal(owner);
+    expect(stale.statusCode).toBe(403);
+    expect(stale.json()).toEqual({
+      error: "verification_required",
+      provider: "github",
+    });
+    vi.useRealTimers();
+    const again = await login(app, "owner");
+    expect((await reveal(again)).json()).toEqual({ secret: created.secret });
+    await app.inject({ method: "DELETE", url, headers: again });
+    expect((await reveal(again)).statusCode).toBe(404);
+  } finally {
+    await app.close();
+  }
+});
+
+it("does not reveal keys stored without a sealing key", async () => {
+  const app = setup();
+  try {
+    const owner = await login(app, "owner");
+    const { id } = (
+      await app.inject({
+        method: "POST",
+        url: "/api/keys",
+        headers: owner,
+        payload: { name: "legacy" },
+      })
+    ).json<{ id: string }>();
+    expect(
+      (await app.inject({ url: "/api/console", headers: owner })).json(),
+    ).toMatchObject({ keys: [{ revealable: false }] });
+    const response = await app.inject({
+      method: "POST",
+      url: `/api/keys/${id}/reveal`,
+      headers: owner,
+    });
+    expect(response.statusCode).toBe(409);
   } finally {
     await app.close();
   }

@@ -8,20 +8,32 @@ import type { Usage } from "./usage.js";
 export const registeredOrigin = "https://design.ossidev.dk";
 const central = "https://ossidev.dk/api/auth";
 const nonce = () => randomBytes(32).toString("base64url");
+const avatarUrl = z
+  .url({ protocol: /^https$/ })
+  .nullable()
+  .catch(null);
 const profile = z.object({
   user: z.object({
     userId: z.string().min(1),
     username: z.string().min(1),
+    avatarUrl,
     isAdmin: z.literal(true),
     needsTerms: z.literal(false),
     needsUsername: z.literal(false),
   }),
+  linkedProviders: z
+    .array(z.object({ provider: z.string(), avatarUrl }))
+    .catch([]),
 });
-type User = { id: string; name: string };
+type User = { id: string; name: string; avatarUrl?: string | null };
+type Provider = "github" | "google" | "discord";
+// Revealing a key requires a Central sign-in this recent.
+const revealWindow = 300000;
 type Flow = {
   state: string;
   verifier: string;
   expires: number;
+  provider: Provider;
   pending?: string;
 };
 type Options = { origin: string; usage: Usage; preview?: boolean };
@@ -76,7 +88,14 @@ export async function consoleRoutes(
     throw new Error("Preview is local only");
   await app.register(cookies);
   await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
-  const sessions = new Map<string, User & { expires: number }>();
+  const sessions = new Map<
+    string,
+    User & {
+      expires: number;
+      verified: number;
+      provider?: Provider | undefined;
+    }
+  >();
   const flows = new Map<string, Flow>();
   const cleanup = setInterval(() => {
     for (const list of [sessions, flows])
@@ -99,10 +118,21 @@ export async function consoleRoutes(
     const user = sessions.get(req.cookies[sid] ?? "");
     return user && user.expires > Date.now() ? user : undefined;
   };
-  function signIn(req: FastifyRequest, reply: FastifyReply, user: User) {
+  function signIn(
+    req: FastifyRequest,
+    reply: FastifyReply,
+    user: User,
+    provider?: Provider,
+  ) {
     sessions.delete(req.cookies[sid] ?? "");
     const id = nonce();
-    sessions.set(id, { ...user, expires: Date.now() + 900000 });
+    const now = Date.now();
+    sessions.set(id, {
+      ...user,
+      provider,
+      verified: now,
+      expires: now + 900000,
+    });
     reply.setCookie(sid, id, { ...options, maxAge: 900 });
     reply.clearCookie(fid, options);
   }
@@ -110,6 +140,7 @@ export async function consoleRoutes(
     req: FastifyRequest,
     reply: FastifyReply,
     data: unknown,
+    provider: Provider,
   ) {
     const { accessToken } = z
       .object({ accessToken: z.string().min(1) })
@@ -117,8 +148,18 @@ export async function consoleRoutes(
     const response = await centralRequest("me", {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
-    const { user } = profile.parse(await response.json());
-    signIn(req, reply, { id: user.userId, name: user.username });
+    const { user, linkedProviders } = profile.parse(await response.json());
+    const linked = linkedProviders.find((entry) => entry.provider === provider);
+    signIn(
+      req,
+      reply,
+      {
+        id: user.userId,
+        name: user.username,
+        avatarUrl: user.avatarUrl ?? linked?.avatarUrl ?? null,
+      },
+      provider,
+    );
   }
   app.addHook("onRequest", async (req, reply) => {
     reply
@@ -137,6 +178,7 @@ export async function consoleRoutes(
     const user = session(req);
     return {
       name: user?.name ?? null,
+      avatarUrl: user?.avatarUrl ?? null,
       mode: preview ? "preview" : local ? "unavailable" : "central",
     };
   });
@@ -153,7 +195,12 @@ export async function consoleRoutes(
       const id = nonce(),
         state = nonce(),
         verifier = nonce();
-      flows.set(id, { state, verifier, expires: Date.now() + 300000 });
+      flows.set(id, {
+        state,
+        verifier,
+        provider,
+        expires: Date.now() + 300000,
+      });
       reply.setCookie(fid, id, { ...options, maxAge: 300 });
       const query = new URLSearchParams({
         app: "open-design",
@@ -197,7 +244,7 @@ export async function consoleRoutes(
           flows.set(id, { ...flow, pending: challenge.data.pending2FAToken });
           return await reply.redirect("/#verify");
         }
-        await complete(req, reply, result);
+        await complete(req, reply, result, flow.provider);
         return await reply.redirect("/#console");
       } catch {
         req.log.warn("Central login or role check failed");
@@ -225,7 +272,7 @@ export async function consoleRoutes(
               trustDevice: body.data.trustDevice,
             });
             flows.delete(id);
-            await complete(req, reply, data);
+            await complete(req, reply, data, flow.provider);
             return { ok: true };
           } catch {
             req.log.warn("Central verification failed");
@@ -266,6 +313,39 @@ export async function consoleRoutes(
     if (!body.success) return reply.code(400).send();
     return usage.create(user.id, body.data.name);
   });
+  app.patch<{ Params: { id: string } }>("/api/keys/:id", (req, reply) => {
+    const user = session(req);
+    if (!user) return reply.code(401).send();
+    const body = z
+      .object({ name: z.string().trim().min(1).max(60) })
+      .safeParse(req.body);
+    if (!body.success) return reply.code(400).send();
+    if (!usage.rename(user.id, req.params.id, body.data.name))
+      return reply.code(404).send();
+    return { ok: true };
+  });
+  app.post<{ Params: { id: string } }>(
+    "/api/keys/:id/reveal",
+    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    (req, reply) => {
+      const user = session(req);
+      if (!user) return reply.code(401).send();
+      // A browser Central trusts passes sign-in silently; others get Central's 2FA.
+      if (Date.now() - user.verified > revealWindow)
+        return reply.code(403).send({
+          error: "verification_required",
+          provider: user.provider ?? null,
+        });
+      const secret = usage.reveal(user.id, req.params.id);
+      if (secret === undefined) return reply.code(404).send();
+      if (secret === null) {
+        req.log.warn({ key: req.params.id }, "Key cannot be revealed");
+        return reply.code(409).send({ error: "not_revealable" });
+      }
+      req.log.info({ key: req.params.id }, "Key revealed");
+      return { secret };
+    },
+  );
   app.delete<{ Params: { id: string } }>("/api/keys/:id", (req, reply) => {
     const user = session(req);
     if (!user) return reply.code(401).send();

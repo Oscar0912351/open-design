@@ -28,7 +28,9 @@ main.auth {
     url(art/alpine.jpg) center/cover;
   color: white;
   display: flex;
-  align-items: end;
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: space-between;
   padding: 9%;
   font:
     italic 76px/0.95 "Instrument Serif",
@@ -36,6 +38,9 @@ main.auth {
   letter-spacing: -0.025em;
   min-height: 530px;
   border-radius: 24px;
+}
+.auth-art img {
+  filter: brightness(0) invert(1);
 }
 main.console {
   grid-template-columns: 210px minmax(0, 1fr);
@@ -393,7 +398,6 @@ main.console section h1 {
   margin: 8px 0;
 }
 .settings .client-choice {
-  max-width: 360px;
   margin-bottom: 12px;
 }
 .thumbs {

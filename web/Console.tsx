@@ -160,7 +160,9 @@ function Preferences({ session }: { session: Session }) {
       </div>
       <div className="settings">
         <h3>Default client</h3>
-        <p>Choose the first client shown in MCP setup on this browser.</p>
+        <p>
+          Choose the client selected by default in MCP setup on this browser.
+        </p>
         <ClientSelect
           client={client}
           choose={(c) => {
@@ -651,6 +653,12 @@ export function Console({ page, Dialog }: Props) {
                   href={`/api/login/${p.toLowerCase()}`}
                   className="btn"
                 >
+                  <img
+                    src={`/logos/${p.toLowerCase()}.svg`}
+                    width="20"
+                    height="20"
+                    alt=""
+                  />
                   Continue with {p}
                   <ArrowUpRight />
                 </a>
@@ -660,6 +668,7 @@ export function Console({ page, Dialog }: Props) {
           {alert}
         </div>
         <div className="auth-art" aria-hidden="true">
+          <img src="/open-design.svg" width="72" height="72" alt="" />
           Open Design
         </div>
       </main>

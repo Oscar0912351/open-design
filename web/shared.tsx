@@ -216,16 +216,29 @@ export function Snippet({
   );
 }
 
-export const clients = [
-  "Devin",
-  "Cursor",
-  "Claude Code",
-  "Codex / ChatGPT",
-  "VS Code",
-  "Other",
-] as const;
+const clientLogos = {
+  "Codex / ChatGPT": "codex",
+  "Claude Code": "claudecode",
+  Cursor: "cursor",
+  "VS Code": "vscode",
+  Devin: "devin",
+  Other: "mcp",
+};
+export type Client = keyof typeof clientLogos;
+export const clients = Object.keys(clientLogos) as Client[];
 
-export type Client = (typeof clients)[number];
+export function ClientLogo({ client }: { client: Client }) {
+  return (
+    <img
+      className="client-logo"
+      src={`/logos/${clientLogos[client]}.svg`}
+      alt=""
+      width="32"
+      height="32"
+    />
+  );
+}
+
 export function preferredClient(): Client {
   try {
     const saved = localStorage.getItem("od-client");
@@ -243,20 +256,23 @@ export function ClientSelect({
   choose: (v: Client) => void;
 }) {
   return (
-    <label className="client-choice">
-      MCP client
-      <select
-        value={client}
-        onChange={(e) => {
-          const next = clients.find((c) => c === e.target.value);
-          if (next) choose(next);
-        }}
-      >
-        {clients.map((c) => (
-          <option key={c}>{c}</option>
-        ))}
-      </select>
-    </label>
+    <div className="client-choice" role="radiogroup" aria-label="MCP client">
+      {clients.map((c) => (
+        <label key={c}>
+          <input
+            type="radio"
+            name="mcp-client"
+            value={c}
+            checked={client === c}
+            onChange={() => {
+              choose(c);
+            }}
+          />
+          <ClientLogo client={c} />
+          {c === "Other" ? "Other MCP client" : c}
+        </label>
+      ))}
+    </div>
   );
 }
 

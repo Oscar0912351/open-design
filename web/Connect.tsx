@@ -4,6 +4,7 @@ import {
   clients,
   preferredClient,
   ClientSelect,
+  ClientLogo,
   Snippet,
   CopyButton,
   type Client,
@@ -262,7 +263,9 @@ function VisualTest({ prompt, keyId }: { prompt: string; keyId: string }) {
 
 export function Connect({ params }: { params: URLSearchParams }) {
   const [step, go] = useState(params.get("step") === "setup" ? 1 : 0);
-  const [client, choose] = useState<Client>(() => preferredClient());
+  const [client, choose] = useState<Client>(
+    () => clients.find((c) => c === params.get("client")) ?? preferredClient(),
+  );
   const [entered, enter] = useState("");
   const [keyId, setId] = useState("");
   const [name, rename] = useState("");
@@ -283,13 +286,6 @@ export function Connect({ params }: { params: URLSearchParams }) {
       ". Show the directions, pick one and explain why. Use inspect_elements on its first reference. Describe what you see in the images. If you only receive text, say so.";
   const pasted = entered.trim().replace(/^Bearer\s+/i, "");
   const valid = /^od_[\w-]{43}$/.test(pasted);
-  const requested = params.get("client");
-  useEffect(() => {
-    if (requested) {
-      const match = clients.find((c) => c === requested);
-      if (match) choose(match);
-    }
-  }, [requested]);
   useEffect(() => {
     if (step !== 1) return;
     let active = true;
@@ -365,10 +361,7 @@ export function Connect({ params }: { params: URLSearchParams }) {
         {step === 0 ? (
           <>
             <h2>Which client do you use?</h2>
-            <p>
-              Choose where your agent will look at the references. Your client
-              needs to pass images to a vision model.
-            </p>
+            <p>Choose a client that can send images to a vision model.</p>
             <ClientSelect client={client} choose={choose} />
             <div className="brief-summary">
               {ref && (
@@ -385,7 +378,12 @@ export function Connect({ params }: { params: URLSearchParams }) {
           </>
         ) : step === 1 ? (
           <>
-            <h2>Connect {client}</h2>
+            <h2 className="client-heading">
+              <ClientLogo client={client} />
+              {client === "Other"
+                ? "Connect an MCP client"
+                : `Connect ${client}`}
+            </h2>
             <p>
               Create a read-only key for this client or use an existing key.
               Keep your configuration private.

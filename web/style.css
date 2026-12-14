@@ -139,11 +139,6 @@ header .wrap {
   font-weight: 730;
   letter-spacing: -0.045em;
 }
-.brand svg {
-  width: 32px;
-  height: 32px;
-  fill: var(--accent);
-}
 
 header .wrap {
   border-bottom: 1px solid var(--line);
@@ -868,8 +863,7 @@ main.landing h1 {
   flex-wrap: wrap;
   gap: 16px;
 }
-.brief-bar select,
-.client-choice select {
+.brief-bar select {
   font-size: 16px;
   height: 44px;
   text-transform: none;
@@ -1057,16 +1051,95 @@ main.library h1 {
   max-width: 55ch;
   margin: 12px 0 24px;
 }
+.client-links,
+.client-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.client-links {
+  margin-top: 16px;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.client-links small {
+  margin-right: 6px;
+}
+.client-links a {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+}
+.client-links a:hover {
+  background: #edf1ff;
+}
+.client-links img {
+  width: 22px;
+  height: 22px;
+}
+.client-logo {
+  flex: none;
+}
 .client-choice {
   display: grid;
-  gap: 9px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
   font-size: 14px;
-  font-weight: 550;
+  font-weight: 580;
   margin: 24px 0;
-  grid-template-columns: minmax(0, 1fr);
+  max-width: 640px;
 }
-.client-choice select {
-  height: 51px;
+.client-choice label {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  padding: 18px 6px 14px;
+  text-align: center;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  background: white;
+}
+.client-choice input {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  cursor: inherit;
+}
+.client-choice label:hover {
+  border-color: #93aafc;
+}
+.client-choice label:has(:checked) {
+  background: #f3f6ff;
+  color: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px;
+}
+.client-choice label:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.client-choice input:focus-visible {
+  outline: none;
+}
+@media (max-width: 560px), (min-width: 781px) and (max-width: 940px) {
+  .client-choice {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 13px;
+  }
+  .client-choice label {
+    padding: 13px 4px;
+    gap: 7px;
+  }
+  .client-choice img {
+    width: 28px;
+    height: 28px;
+  }
 }
 .setup-actions {
   margin-top: 28px;
@@ -1275,6 +1348,12 @@ main.library h1 {
   .steps button {
     font-size: 13px;
     gap: 6px;
+  }
+  .setup-panel .client-choice {
+    margin: 16px 0;
+  }
+  .setup-panel p:has(+ .client-choice) {
+    margin-bottom: 16px;
   }
   .setup-panel {
     padding: 18px;

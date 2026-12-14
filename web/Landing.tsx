@@ -1,6 +1,13 @@
 import { useState, useEffect } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { Dialog, Preview, samples, type Sample } from "./shared";
+import {
+  ClientLogo,
+  clients,
+  Dialog,
+  Preview,
+  samples,
+  type Sample,
+} from "./shared";
 const names = [
   ["Architectural linework", "Material studies", "Warm photography"],
   ["Cinematic contrast", "Quiet minimalism", "Graphic collage"],
@@ -92,6 +99,21 @@ export function Landing() {
             <a href="#library">
               Browse library <ArrowUpRight />
             </a>
+          </div>
+          <div className="client-links">
+            <small>Set up with</small>
+            {clients
+              .filter((c) => c !== "Other")
+              .map((c) => (
+                <a
+                  key={c}
+                  href={`${link}&step=setup&client=${encodeURIComponent(c)}`}
+                  aria-label={`Set up with ${c}`}
+                  title={c}
+                >
+                  <ClientLogo client={c} />
+                </a>
+              ))}
           </div>
         </div>
       </section>

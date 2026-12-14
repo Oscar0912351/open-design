@@ -1,33 +1,56 @@
 name: Verify and deploy Open Design
+
 on: [push, pull_request, workflow_dispatch]
+
 permissions:
   contents: read
+
+# A newer push makes an older run useless. Cancel stale non-main runs so they
+# do not queue up and keep runners busy.
+concurrency:
+  group: open-design-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  DEPLOYS: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      - name: Build and smoke-test production image
+      - uses: docker/setup-buildx-action@v3
+      # The image layer with production dependencies is reused from the Actions
+      # cache, so sharp and the other packages are not installed on every run.
+      - name: Build production image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: open-design:${{ github.sha }}
+          cache-from: type=gha,scope=open-design
+          cache-to: type=gha,mode=max,scope=open-design
+      - name: Smoke-test production image
         run: |
-          docker build -t "open-design:$GITHUB_SHA" .
           docker run -d --rm --name smoke -p 127.0.0.1:18787:8787 "open-design:$GITHUB_SHA"
           trap 'docker stop smoke' EXIT
           curl -fsS --retry 10 --retry-all-errors --retry-delay 1 --max-time 5 http://127.0.0.1:18787/ready
           curl -fsS http://127.0.0.1:18787/ | grep -F 'Open Design'
-      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      - if: env.DEPLOYS == 'true'
         run: docker save "open-design:$GITHUB_SHA" | gzip -1 > "$RUNNER_TEMP/image.tar.gz"
         shell: bash
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: env.DEPLOYS == 'true'
         with:
           name: open-design-image
           path: ${{ runner.temp }}/image.tar.gz
@@ -36,6 +59,7 @@ jobs:
 
   deploy:
     needs: verify
+    # A job condition cannot read env, so repeat the deploy test from above.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -44,11 +68,24 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
+      # Stop before the ~400 MB download when a newer commit already won.
+      - name: Check this run still matches main
+        id: current
+        shell: bash
+        run: |
+          if [[ "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]; then
+            echo "match=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "match=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::A newer commit is on main; skipping this deploy."
+          fi
       - uses: actions/download-artifact@v4
+        if: steps.current.outputs.match == 'true'
         with:
           name: open-design-image
           path: ${{ runner.temp }}
       - name: Deploy verified image to Contabo
+        if: steps.current.outputs.match == 'true'
         shell: bash
         env:
           SSH_HOST: ${{ secrets.TRADER_SSH_HOST || '207.180.234.72' }}

@@ -957,9 +957,7 @@ function App() {
       <header>
         <div className="wrap row">
           <a className="brand" href="#">
-            <svg viewBox="0 0 36 36" aria-hidden="true">
-              <path d="M1 10 18 1l17 9-17 9zM1 18l5-2.7 12 6.4 12-6.4 5 2.7-17 9zM1 26l5-2.7 12 6.4 12-6.4 5 2.7-17 9z" />
-            </svg>
+            <img src="/open-design.svg" width="36" height="36" alt="" />
             Open Design
           </a>
 

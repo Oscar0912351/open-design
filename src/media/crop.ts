@@ -1,9 +1,50 @@
-import sharp from "sharp";
+import sharp, { type Channels, type Sharp } from "sharp";
 import type { PixelRect, RenderedImageAsset } from "../catalog/contract.js";
+import { cachedRender, renderKey } from "./cache.js";
 
 export const MAX_DETAIL_LONG_SIDE = 1600;
 export const MAX_CALL_BASE64_BYTES = 2 * 1024 * 1024;
 export const MIN_READABLE_LONG_SIDE = 320;
+
+const SCALE_STEPS = [1, 0.85, 0.7, 0.55];
+// One JPEG pass per size. Small crops keep quality 92; sheets and full pages above
+// a megapixel use 86. mozjpeg's trellis search and scan optimisation cost 85 ms on
+// a 1536x1528 sheet for 10% fewer bytes, so they stay off: the encode then takes
+// 32 ms where the old build spent 50 ms on a PNG that was four times larger.
+const JPEG_OPTIONS = {
+  mozjpeg: true,
+  trellisQuantisation: false,
+  overshootDeringing: false,
+  optimiseScans: false,
+} as const;
+const JPEG_QUALITY_SMALL = 92;
+const JPEG_QUALITY_LARGE = 86;
+const LARGE_PIXELS = 1_000_000;
+// PNG is lossless, but across 86 catalog images it never produced fewer bytes than
+// quality-90 JPEG, not even for flat mockups (9 KB against 3 KB at the flattest).
+// It is therefore only encoded when it costs nothing (a composite the caller has
+// already rendered) or when the pixels score below this limit - nearly flat art.
+const PNG_FLATNESS_LIMIT = 1;
+const PNG_PREFERENCE_RATIO = 1.15;
+// PNG cover-compression. Level 9 buys about 5% fewer bytes for three times the CPU.
+const PNG_LEVEL = 6;
+
+type Candidate = {
+  mimeType: "image/png" | "image/jpeg";
+  data: Buffer;
+  width: number;
+  height: number;
+  base64Bytes: number;
+};
+
+function candidate(
+  mimeType: Candidate["mimeType"],
+  data: Buffer,
+  width: number,
+  height: number,
+): Candidate {
+  return { mimeType, data, width, height, base64Bytes: base64ByteLength(data) };
+}
 
 export function base64ByteLength(buffer: Buffer): number {
   return Math.ceil(buffer.length / 3) * 4;
@@ -32,72 +73,112 @@ export function validateRectInBounds(
   }
 }
 
-export async function encodeWithinBudget(
-  sourcePng: Buffer,
+async function encodePng(fitted: () => Sharp): Promise<Candidate> {
+  const png = await fitted().png({ compressionLevel: PNG_LEVEL, palette: false }).toBuffer({ resolveWithObject: true });
+  return candidate("image/png", png.data, png.info.width, png.info.height);
+}
+
+async function encodeJpeg(fitted: () => Sharp, quality: number): Promise<Candidate> {
+  const jpg = await fitted()
+    .flatten({ background: "#F6F5F1" })
+    .jpeg({ ...JPEG_OPTIONS, quality })
+    .toBuffer({ resolveWithObject: true });
+  return candidate("image/jpeg", jpg.data, jpg.info.width, jpg.info.height);
+}
+
+/**
+ * Mean absolute difference between sampled neighbouring pixels, 0-255. Flat art
+ * (solid fills, one colour family) scores near zero; photos and page screenshots
+ * score well above it. Used to decide whether a PNG encode could pay off.
+ */
+export function flatnessScore(data: Buffer, width: number, height: number, channels: number): number {
+  const pixels = width * height;
+  const step = Math.max(1, Math.floor(pixels / 40_000));
+  let previous = data[0] ?? 0;
+  let total = 0;
+  let count = 0;
+  for (let pixel = step; pixel < pixels; pixel += step) {
+    const value = data[pixel * channels] ?? 0;
+    total += Math.abs(value - previous);
+    previous = value;
+    count += 1;
+  }
+  return count === 0 ? 0 : total / count;
+}
+
+/** Smallest candidate that fits the budget, with PNG kept when it is not much larger. */
+function pick(png: Candidate | null, jpeg: Candidate, maxBase64Bytes: number): Candidate | null {
+  const jpegFits = jpeg.base64Bytes <= maxBase64Bytes;
+  const pngFits = png !== null && png.base64Bytes <= maxBase64Bytes;
+  if (png && pngFits && (!jpegFits || png.base64Bytes <= jpeg.base64Bytes * PNG_PREFERENCE_RATIO)) return png;
+  if (jpegFits) return jpeg;
+  if (png && pngFits) return png;
+  return null;
+}
+
+/**
+ * Encodes rendered pixels (crop, contact sheet or context view) to the largest
+ * readable image that fits `maxBase64Bytes`. JPEG is encoded once per size; PNG is
+ * only tried for pixels that score as nearly flat, where it can still win.
+ */
+export async function encodeRenderedPixels(
+  raw: Buffer,
+  width: number,
+  height: number,
+  channels: Channels,
   id: string,
   maxBase64Bytes: number,
   maxLongSide: number = MAX_DETAIL_LONG_SIDE,
 ): Promise<RenderedImageAsset | null> {
-  const baseMeta = await sharp(sourcePng).metadata();
-  const origW = baseMeta.width;
-  const origH = baseMeta.height;
-  if (!origW || !origH) {
-    throw new Error(`Unable to read decoded image dimensions for ${id}`);
-  }
+  const checkPng = flatnessScore(raw, width, height, channels) < PNG_FLATNESS_LIMIT;
+  return encodeRawWithinBudget(
+    () => sharp(raw, { raw: { width, height, channels } }),
+    width,
+    height,
+    id,
+    maxBase64Bytes,
+    maxLongSide,
+    checkPng,
+  );
+}
 
-  const longSide = Math.max(origW, origH);
+/**
+ * Shared budget loop. `pipeline` returns a fresh sharp instance each call;
+ * `checkPng` asks for a PNG encode that is otherwise skipped.
+ */
+async function encodeRawWithinBudget(
+  pipeline: () => Sharp,
+  width: number,
+  height: number,
+  id: string,
+  maxBase64Bytes: number,
+  maxLongSide: number,
+  checkPng = false,
+): Promise<RenderedImageAsset | null> {
+  const longSide = Math.max(width, height);
   const initialMax = Math.min(longSide, maxLongSide);
-  const scaleSteps = [1, 0.85, 0.7, 0.55];
 
-  for (const scale of scaleSteps) {
+  for (const scale of SCALE_STEPS) {
     const targetLong = Math.round(initialMax * scale);
     if (scale < 1 && targetLong < MIN_READABLE_LONG_SIDE && longSide >= MIN_READABLE_LONG_SIDE) {
       break;
     }
+    const fitted = () =>
+      pipeline().resize({
+        width: targetLong,
+        height: targetLong,
+        fit: "inside",
+        withoutEnlargement: true,
+      });
 
-    const resizedPipeline = sharp(sourcePng).resize({
-      width: targetLong,
-      height: targetLong,
-      fit: "inside",
-      withoutEnlargement: true,
-    });
+    const quality = (width * height * scale * scale) >= LARGE_PIXELS ? JPEG_QUALITY_LARGE : JPEG_QUALITY_SMALL;
+    const [png, jpeg] = await Promise.all([
+      checkPng ? encodePng(fitted) : Promise.resolve(null),
+      encodeJpeg(fitted, quality),
+    ]);
 
-    // Try lossless PNG first (strips metadata by default)
-    const pngRes = await resizedPipeline
-      .clone()
-      .png({ compressionLevel: 9, palette: false })
-      .toBuffer({ resolveWithObject: true });
-    const pngB64 = base64ByteLength(pngRes.data);
-    if (pngB64 <= maxBase64Bytes) {
-      return {
-        id,
-        mimeType: "image/png",
-        data: pngRes.data,
-        width: pngRes.info.width,
-        height: pngRes.info.height,
-        base64Bytes: pngB64,
-      };
-    }
-
-    // Fallback to high-clarity JPEG on flat background if PNG exceeds byte budget
-    for (const quality of [86, 76]) {
-      const jpgRes = await resizedPipeline
-        .clone()
-        .flatten({ background: "#F6F5F1" })
-        .jpeg({ quality, mozjpeg: true })
-        .toBuffer({ resolveWithObject: true });
-      const jpgB64 = base64ByteLength(jpgRes.data);
-      if (jpgB64 <= maxBase64Bytes) {
-        return {
-          id,
-          mimeType: "image/jpeg",
-          data: jpgRes.data,
-          width: jpgRes.info.width,
-          height: jpgRes.info.height,
-          base64Bytes: jpgB64,
-        };
-      }
-    }
+    const chosen = pick(png, jpeg, maxBase64Bytes);
+    if (chosen) return { id, ...chosen };
   }
 
   return null;
@@ -113,18 +194,51 @@ export async function renderCropDetail(options: {
   const maxLongSide = options.maxLongSide ?? MAX_DETAIL_LONG_SIDE;
   const maxBase64Bytes = options.maxBase64Bytes ?? MAX_CALL_BASE64_BYTES;
 
-  // Apply EXIF orientation first so pixel coordinates always align with visual pixels
-  const oriented = sharp(options.filePath).autoOrient();
-  if (options.rect) {
-    const info = await oriented.metadata();
-    validateRectInBounds(options.rect, info.autoOrient.width, info.autoOrient.height);
-    oriented.extract({
+  const render = async (): Promise<RenderedImageAsset | null> => {
+    // Apply EXIF orientation first so pixel coordinates always align with visual pixels
+    const oriented = sharp(options.filePath).autoOrient();
+    if (options.rect) {
+      const info = await oriented.metadata();
+      validateRectInBounds(options.rect, info.autoOrient.width, info.autoOrient.height);
+      oriented.extract({
         left: options.rect.x,
         top: options.rect.y,
         width: options.rect.width,
         height: options.rect.height,
       });
-  }
-  const workingBuffer = await oriented.resize({ width: maxLongSide, height: maxLongSide, fit: "inside", withoutEnlargement: true }).png().toBuffer();
-  return encodeWithinBudget(workingBuffer, options.id, maxBase64Bytes, maxLongSide);
+    }
+    // One decode of the source, cropped and fitted; the budget loop then encodes
+    // from raw pixels instead of re-decoding (or re-encoding) the fitted image.
+    const fitted = await oriented
+      .resize({
+        width: maxLongSide,
+        height: maxLongSide,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    return encodeRenderedPixels(
+      fitted.data,
+      fitted.info.width,
+      fitted.info.height,
+      fitted.info.channels,
+      options.id,
+      maxBase64Bytes,
+      maxLongSide,
+    );
+  };
+
+  return cachedRender(
+    renderKey([
+      "crop",
+      options.filePath,
+      options.rect ?? null,
+      maxLongSide,
+      maxBase64Bytes,
+    ]),
+    render,
+    [options.filePath],
+  );
 }

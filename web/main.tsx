@@ -1,4 +1,11 @@
-import { useEffect, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
@@ -17,15 +24,42 @@ import {
   Snippet,
   readSaved,
   readCollections,
+  detail,
+  records,
   samples,
   type Sample,
+  type SampleCard,
 } from "./shared";
-import { Landing } from "./Landing";
-import { Connect } from "./Connect";
-import { Console, consolePages } from "./Console";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/instrument-serif/400-italic.css";
 import "./style.css";
+
+// The library is the first screen; the other routes load on demand.
+const Landing = lazy(async () => ({ default: (await import("./Landing")).Landing }));
+const Connect = lazy(async () => ({ default: (await import("./Connect")).Connect }));
+const Console = lazy(async () => ({ default: (await import("./Console")).Console }));
+const consolePages = [
+  "#console",
+  "#keys",
+  "#agents",
+  "#collections",
+  "#settings",
+  "#requests",
+  "#verify",
+  "#login-error",
+];
+
+// Best-ranked first, categories interleaved so the first screen shows a mix.
+function arrange(rows: SampleCard[]) {
+  const sorted = rows.sort((a, b) => (b.quality ?? 50) - (a.quality ?? 50));
+  const seen = new Map<string, number>();
+  const ranked = sorted.map((item) => {
+    const rank = seen.get(item.kind) ?? 0;
+    seen.set(item.kind, rank + 1);
+    return { item, rank };
+  });
+  return ranked.sort((a, b) => a.rank - b.rank).map(({ item }) => item);
+}
 
 function SourceCode({ item }: { item: Sample }) {
   const code = item.code;
@@ -60,7 +94,7 @@ function SourceCode({ item }: { item: Sample }) {
   return (
     <div className="source">
       <p>
-        Published by {item.source.owner ?? item.source.title} under{" "}
+        Published by {item.source.owner || item.source.title} under{" "}
         <a href={code.licenseUrl} target="_blank" rel="noreferrer">
           {code.license}
         </a>
@@ -389,7 +423,7 @@ function Library({
   const [folders, setFolders] = useState<ReturnType<typeof readCollections>>(
     [],
   );
-  const [target, setTarget] = useState<Sample>();
+  const [target, setTarget] = useState<SampleCard>();
   const [folderName, setName] = useState("");
   const [folderError, setError] = useState("");
   const [missing, setMissing] = useState(false);
@@ -418,7 +452,7 @@ function Library({
       setError("Couldn’t save this collection in your browser.");
     }
   }
-  const [items, setItems] = useState<Sample[]>();
+  const [items, setItems] = useState<SampleCard[]>();
   const [failed, fail] = useState(false);
   const [attempt, retry] = useState(0);
   const [kind, filter] = useState("");
@@ -430,8 +464,14 @@ function Library({
   const [codeOnly, onlyCode] = useState(view === "code");
   const [saved, save] = useState<string[]>([]);
   const [storageError, warn] = useState(false);
-  const [selection, select] = useState<Sample[]>([]);
+  const [selection, select] = useState<SampleCard[]>([]);
   const [opened, inspect] = useState<Sample[]>([]);
+  // The local review list already holds full records; the library fetches them.
+  const [full, rememberFull] = useState<Sample[]>([]);
+  const [wanted, want] = useState<string[]>([]);
+  const [opening, setOpening] = useState(false);
+  const [openFailed, failOpen] = useState(false);
+  const [openTry, retryOpen] = useState(0);
   useEffect(() => {
     try {
       save(readSaved());
@@ -440,35 +480,65 @@ function Library({
       warn(true);
     }
     const abort = new AbortController();
-    void samples(archive ? "/api/archive" : "/api/samples", abort.signal)
-      .then((result) => {
+    async function load() {
+      if (archive) {
+        const rows = await records("/api/archive", abort.signal);
         if (abort.signal.aborted) return;
-        if (ref) {
-          const match = result.find((x) => x.id === ref);
-          if (match) inspect([match]);
-          else setMissing(true);
-        }
-        const sorted = result.sort(
-          (a, b) => (b.quality ?? 50) - (a.quality ?? 50),
-        );
-        // Interleave categories, best-ranked first within each.
-        const seen = new Map<string, number>();
-        const ranked = sorted.map((item) => {
-          const rank = seen.get(item.kind) ?? 0;
-          seen.set(item.kind, rank + 1);
-          return { item, rank };
-        });
-        setItems(
-          ranked.sort((a, b) => a.rank - b.rank).map(({ item }) => item),
-        );
-      })
-      .catch(() => {
-        if (!abort.signal.aborted) fail(true);
-      });
+        rememberFull(rows);
+        setItems(arrange(rows));
+        return;
+      }
+      const rows = await samples("/api/samples", abort.signal);
+      if (abort.signal.aborted) return;
+      if (ref) {
+        if (rows.some((x) => x.id === ref)) want([ref]);
+        else setMissing(true);
+      }
+      setItems(arrange(rows));
+    }
+    void load().catch(() => {
+      if (!abort.signal.aborted) fail(true);
+    });
     return () => {
       abort.abort();
     };
   }, [attempt, archive, ref]);
+  // A tile carries only the grid fields; the dialog needs the whole record.
+  useEffect(() => {
+    if (!wanted.length) return;
+    const abort = new AbortController();
+    setOpening(true);
+    failOpen(false);
+    inspect([]);
+    void Promise.all(wanted.map((id) => detail(id, abort.signal)))
+      .then((rows) => {
+        if (abort.signal.aborted) return;
+        inspect(rows);
+        setOpening(false);
+      })
+      .catch(() => {
+        if (abort.signal.aborted) return;
+        failOpen(true);
+        setOpening(false);
+      });
+    return () => {
+      abort.abort();
+    };
+  }, [wanted, openTry]);
+  function open(ids: string[]) {
+    if (archive) {
+      inspect(full.filter((x) => ids.includes(x.id)));
+      return;
+    }
+    setOpening(true);
+    want(ids);
+  }
+  function close() {
+    want([]);
+    inspect([]);
+    setOpening(false);
+    failOpen(false);
+  }
   function bookmark(id: string) {
     const next = saved.includes(id)
       ? saved.filter((x) => x !== id)
@@ -480,6 +550,82 @@ function Library({
       warn(true);
     }
   }
+  const list = useMemo(() => items ?? [], [items]);
+  const savedSet = useMemo(() => new Set(saved), [saved]);
+  const byId = useMemo(() => new Map(list.map((x) => [x.id, x])), [list]);
+  // One lowercase search string per reference, built once per load.
+  const haystacks = useMemo(
+    () =>
+      new Map(
+        list.map((x) => [
+          x.id,
+          [
+            x.id,
+            x.title,
+            x.kind,
+            x.alt,
+            x.observation,
+            x.source.title,
+            x.design?.summary,
+            ...(x.design?.traits ?? []),
+            ...x.tags,
+          ]
+            .join(" ")
+            .toLowerCase(),
+        ]),
+      ),
+    [list],
+  );
+  const counts = useMemo(() => {
+    const byGroup = new Map<string, number>();
+    let code = 0;
+    let motionRefs = 0;
+    let savedRefs = 0;
+    for (const x of list) {
+      const kind = group(x);
+      byGroup.set(kind, (byGroup.get(kind) ?? 0) + 1);
+      if (x.code) code += 1;
+      if (x.motionFrames) motionRefs += 1;
+      if (savedSet.has(x.id)) savedRefs += 1;
+    }
+    return { byGroup, code, motion: motionRefs, saved: savedRefs };
+  }, [list, savedSet]);
+  const devices = useMemo(() => [...new Set(list.map((x) => x.viewport))], [list]);
+  const scoped = useMemo(
+    () => list.filter((x) => scope === "All" || group(x) === scope),
+    [list, scope],
+  );
+  // Keep typing responsive: the list re-filters after the keystroke paints.
+  const deferredQuery = useDeferredValue(query);
+  const searchText = deferredQuery.trim().toLowerCase();
+  const visible = useMemo(
+    () =>
+      scoped.filter(
+        (x) =>
+          (!kind || x.kind === kind) &&
+          (!device || x.viewport === device) &&
+          (!savedOnly || savedSet.has(x.id)) &&
+          (!codeOnly || !!x.code) &&
+          (!motion || !!x.motionFrames) &&
+          (!theme || x.design?.theme === theme) &&
+          (collection === null || activeFolder?.ids.includes(x.id)) &&
+          (haystacks.get(x.id) ?? "").includes(searchText),
+      ),
+    [
+      scoped,
+      kind,
+      device,
+      savedOnly,
+      savedSet,
+      codeOnly,
+      motion,
+      theme,
+      collection,
+      activeFolder,
+      haystacks,
+      searchText,
+    ],
+  );
   if (failed)
     return (
       <main className="wrap">
@@ -501,31 +647,6 @@ function Library({
         Loading library…
       </main>
     );
-  const scoped = items.filter((x) => scope === "All" || group(x) === scope);
-  const visible = scoped.filter(
-    (x) =>
-      (!kind || x.kind === kind) &&
-      (!device || x.viewport === device) &&
-      (!savedOnly || saved.includes(x.id)) &&
-      (!codeOnly || !!x.code) &&
-      (!motion || !!x.motionFrames) &&
-      (!theme || x.design?.theme === theme) &&
-      (collection === null || activeFolder?.ids.includes(x.id)) &&
-      [
-        x.id,
-        x.title,
-        x.kind,
-        x.alt,
-        x.observation,
-        x.source.title,
-        x.design?.summary,
-        ...(x.design?.traits ?? []),
-        ...x.tags,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
-  );
   function reset() {
     filter("");
     setScope("All");
@@ -560,8 +681,7 @@ function Library({
             toggle(!savedOnly);
           }}
         >
-          <Bookmark /> Saved ({items.filter((x) => saved.includes(x.id)).length}
-          )
+          <Bookmark /> Saved ({counts.saved})
         </button>
       </div>
       <p className="library-note">
@@ -576,7 +696,8 @@ function Library({
           : ["All", "Websites", "Interfaces", "Elements"]
         )
           .filter(
-            (label) => label === "All" || items.some((x) => group(x) === label),
+            (label) =>
+              label === "All" || (counts.byGroup.get(label) ?? 0) > 0,
           )
           .map((label) => (
             <button
@@ -589,10 +710,7 @@ function Library({
             >
               {label}{" "}
               <small>
-                {
-                  items.filter((x) => label === "All" || group(x) === label)
-                    .length
-                }
+                {label === "All" ? list.length : (counts.byGroup.get(label) ?? 0)}
               </small>
             </button>
           ))}
@@ -623,7 +741,7 @@ function Library({
           }}
         >
           <option value="">All devices</option>
-          {[...new Set(items.map((x) => x.viewport))].map((v) => (
+          {devices.map((v) => (
             <option key={v} value={v}>
               {v}
             </option>
@@ -662,7 +780,7 @@ function Library({
                 ))}
               </select>
             )}
-            {items.some((x) => x.motionFrames) && (
+            {counts.motion > 0 && (
               <button
                 className="btn"
                 aria-pressed={motion}
@@ -675,7 +793,7 @@ function Library({
             )}
           </>
         )}
-        {items.some((x) => x.code) && (
+        {counts.code > 0 && (
           <button
             className="btn"
             aria-pressed={codeOnly}
@@ -683,7 +801,7 @@ function Library({
               onlyCode(!codeOnly);
             }}
           >
-            <Code /> With code ({items.filter((x) => x.code).length})
+            <Code /> With code ({counts.code})
           </button>
         )}
       </div>
@@ -750,7 +868,7 @@ function Library({
                 <button
                   aria-label={`Inspect ${x.title}`}
                   onClick={() => {
-                    inspect([x]);
+                    open([x.id]);
                   }}
                 />
               </div>
@@ -758,7 +876,7 @@ function Library({
                 <button
                   className="title"
                   onClick={() => {
-                    inspect([x]);
+                    open([x.id]);
                   }}
                 >
                   {x.title}
@@ -836,7 +954,7 @@ function Library({
             className="btn primary"
             disabled={selection.length < 2}
             onClick={() => {
-              inspect(selection);
+              open(selection.map((s) => s.id));
             }}
           >
             Compare {selection.length} of 3 <ArrowRight />
@@ -900,21 +1018,20 @@ function Library({
           </div>
         </Dialog>
       )}
-      {!!opened.length && (
+      {!!(wanted.length || opened.length) && (
         <Dialog
-          key={opened.map((x) => x.id).join(",")}
+          key={(wanted.length ? wanted : opened.map((x) => x.id)).join(",")}
           title={
-            opened.length > 1
+            (wanted.length || opened.length) > 1
               ? "Compare references"
-              : opened[0]?.kind === "website"
+              : (opened[0] ?? byId.get(wanted[0] ?? ""))?.kind === "website"
                 ? "Website"
-                : opened[0]?.kind === "interface"
+                : (opened[0] ?? byId.get(wanted[0] ?? ""))?.kind ===
+                    "interface"
                   ? "Interface"
                   : "Element"
           }
-          close={() => {
-            inspect([]);
-          }}
+          close={close}
         >
           <div className="compare">
             {opened.map((x) => (
@@ -922,12 +1039,27 @@ function Library({
                 key={x.id}
                 item={x}
                 open={(id) => {
-                  const next = items.find((item) => item.id === id);
-                  if (next) inspect([next]);
+                  open([id]);
                 }}
               />
             ))}
           </div>
+          {!opened.length &&
+            (openFailed ? (
+              <p role="alert">
+                Couldn’t load this reference.{" "}
+                <button
+                  className="link"
+                  onClick={() => {
+                    retryOpen(openTry + 1);
+                  }}
+                >
+                  Try again
+                </button>
+              </p>
+            ) : (
+              opening && <p role="status">Loading reference…</p>
+            ))}
         </Dialog>
       )}
     </main>
@@ -984,15 +1116,23 @@ function App() {
           </nav>
         </div>
       </header>
-      {inConsole ? (
-        <Console page={page} Dialog={Dialog} />
-      ) : page === "#library" || page === "#archive" ? (
-        <Library key={route} archive={page === "#archive"} params={params} />
-      ) : page === "#connect" ? (
-        <Connect key={route} params={params} />
-      ) : (
-        <Landing />
-      )}
+      <Suspense
+        fallback={
+          <main className="wrap" role="status">
+            Loading…
+          </main>
+        }
+      >
+        {inConsole ? (
+          <Console page={page} Dialog={Dialog} />
+        ) : page === "#library" || page === "#archive" ? (
+          <Library key={route} archive={page === "#archive"} params={params} />
+        ) : page === "#connect" ? (
+          <Connect key={route} params={params} />
+        ) : (
+          <Landing />
+        )}
+      </Suspense>
     </>
   );
 }

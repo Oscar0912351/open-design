@@ -53,3 +53,47 @@ it("only exposes approved sample metadata and rendered views", async () => {
     await app.close();
   }
 });
+
+it("serves the grid fields in the list and the full record on demand", async () => {
+  const app = buildApp({ repository, bearerToken });
+  registerDemoWeb(app, repository, root);
+  try {
+    const list = await app.inject("/api/samples");
+    const cards = list.json<{ id: string; source: object }[]>();
+    expect(cards.length).toBeGreaterThan(0);
+    for (const card of cards) {
+      // Grid fields stay; the dialog fetches the rest per reference.
+      expect(card).not.toHaveProperty("similar");
+      expect(card).not.toHaveProperty("details");
+      expect(card).not.toHaveProperty("page");
+      expect(card.source).not.toHaveProperty("origin");
+      expect(card.source).not.toHaveProperty("rights");
+    }
+    const first = cards[0]?.id ?? "";
+    const one = await app.inject(`/api/samples/${first}`);
+    expect(one.statusCode).toBe(200);
+    const record = one.json<{
+      id: string;
+      tags: string[];
+      usage: string;
+      source: { origin?: string; rights?: string };
+    }>();
+    expect(record.id).toBe(first);
+    expect(record.source.rights).toBeTruthy();
+    expect(record.usage).toBeTruthy();
+    expect(Array.isArray(record.tags)).toBe(true);
+    const etag = one.headers.etag ?? "";
+    expect(etag).toBeTruthy();
+    const cached = await app.inject({
+      url: `/api/samples/${first}`,
+      headers: { "if-none-match": etag },
+    });
+    expect(cached.statusCode).toBe(304);
+    // Only ids that passed rights filtering resolve; anything else is a 404.
+    expect((await app.inject("/api/samples/not-a-reference")).statusCode).toBe(
+      404,
+    );
+  } finally {
+    await app.close();
+  }
+});

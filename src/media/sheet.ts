@@ -1,6 +1,7 @@
 import sharp, { type OverlayOptions } from "sharp";
 import type { RenderedImageAsset } from "../catalog/contract.js";
-import { encodeWithinBudget, MAX_CALL_BASE64_BYTES } from "./crop.js";
+import { cachedRender, renderKey } from "./cache.js";
+import { encodeRenderedPixels, MAX_CALL_BASE64_BYTES } from "./crop.js";
 
 export const MAX_SHEET_SIZE = 1536;
 
@@ -27,6 +28,13 @@ function truncateText(value: string, maxChars: number): string {
   return `${value.slice(0, Math.max(1, maxChars - 3))}...`;
 }
 
+interface CellRender {
+  fitted: { data: Buffer; info: { width: number; height: number } };
+  entry: ContactSheetEntry;
+  imageLeft: number;
+  imageTop: number;
+}
+
 /**
  * Renders a numbered visual contact sheet (max 1536x1536, up to 2 columns x 3 rows).
  * Numbers and short ID labels live strictly in a dedicated top margin per cell so
@@ -47,56 +55,74 @@ export async function renderContactSheet(options: {
   }
 
   const maxBase64Bytes = options.maxBase64Bytes ?? MAX_CALL_BASE64_BYTES;
-  const cols = entries.length === 1 ? 1 : 2;
-  const rows = Math.ceil(entries.length / cols);
 
-  const outerPad = 24;
-  const gap = 20;
-  const headerHeight = 40;
-  const innerPad = 14;
+  const render = async (): Promise<RenderedImageAsset | null> => {
+    const cols = entries.length === 1 ? 1 : 2;
+    const rows = Math.ceil(entries.length / cols);
 
-  const sheetWidth = cols === 1 ? 960 : MAX_SHEET_SIZE;
-  const cellWidth = Math.floor((sheetWidth - outerPad * 2 - gap * (cols - 1)) / cols);
-  const maxCellHeight = Math.floor((MAX_SHEET_SIZE - outerPad * 2 - gap * (rows - 1)) / rows);
-  const cellHeight = Math.min(480, maxCellHeight);
-  const sheetHeight = outerPad * 2 + rows * cellHeight + (rows - 1) * gap;
+    const outerPad = 24;
+    const gap = 20;
+    const headerHeight = 40;
+    const innerPad = 14;
 
-  const imageBoxWidth = cellWidth - innerPad * 2;
-  const imageBoxHeight = cellHeight - headerHeight - innerPad * 2;
+    const sheetWidth = cols === 1 ? 960 : MAX_SHEET_SIZE;
+    const cellWidth = Math.floor((sheetWidth - outerPad * 2 - gap * (cols - 1)) / cols);
+    const maxCellHeight = Math.floor((MAX_SHEET_SIZE - outerPad * 2 - gap * (rows - 1)) / rows);
+    const cellHeight = Math.min(480, maxCellHeight);
+    const sheetHeight = outerPad * 2 + rows * cellHeight + (rows - 1) * gap;
 
-  const composites: OverlayOptions[] = [];
-  const svgCells: string[] = [];
+    const imageBoxWidth = cellWidth - innerPad * 2;
+    const imageBoxHeight = cellHeight - headerHeight - innerPad * 2;
 
-  for (let idx = 0; idx < entries.length; idx += 1) {
-    const entry = entries[idx];
-    if (!entry) continue;
+    // Each entry decodes its own source; run them together so libvips can use
+    // several threads instead of one after another.
+    const cells: CellRender[] = await Promise.all(
+      entries.map(async (entry, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const cellX = outerPad + col * (cellWidth + gap);
+        const cellY = outerPad + row * (cellHeight + gap);
 
-    const col = idx % cols;
-    const row = Math.floor(idx / cols);
-    const cellX = outerPad + col * (cellWidth + gap);
-    const cellY = outerPad + row * (cellHeight + gap);
+        // Orient & fit inside the dedicated image area without upscaling or cropping
+        const oriented = sharp(entry.filePath).autoOrient();
+        if (entry.top) oriented.extract({ left: 0, top: 0, ...entry.top });
+        const fitted = await oriented
+          .resize({
+            width: imageBoxWidth,
+            height: imageBoxHeight,
+            fit: "inside",
+            withoutEnlargement: true,
+          })
+          .png()
+          .toBuffer({ resolveWithObject: true });
 
-    // Orient & fit inside the dedicated image area without upscaling or cropping
-    const oriented = sharp(entry.filePath).autoOrient();
-    if (entry.top) oriented.extract({ left: 0, top: 0, ...entry.top });
-    const fitted = await oriented
-      .resize({
-        width: imageBoxWidth,
-        height: imageBoxHeight,
-        fit: "inside",
-        withoutEnlargement: true,
-      })
-      .png()
-      .toBuffer({ resolveWithObject: true });
+        return {
+          entry,
+          fitted,
+          imageLeft: cellX + innerPad + Math.floor((imageBoxWidth - fitted.info.width) / 2),
+          imageTop:
+            cellY + headerHeight + innerPad + Math.floor((imageBoxHeight - fitted.info.height) / 2),
+        };
+      }),
+    );
 
-    const imgLeft = cellX + innerPad + Math.floor((imageBoxWidth - fitted.info.width) / 2);
-    const imgTop =
-      cellY + headerHeight + innerPad + Math.floor((imageBoxHeight - fitted.info.height) / 2);
+    const composites: OverlayOptions[] = [];
+    const svgCells: string[] = [];
 
-    const safeLabel = escapeXml(truncateText(entry.label, 34));
-    const safeSub = escapeXml(truncateText(entry.sublabel, 28));
+    for (let idx = 0; idx < cells.length; idx += 1) {
+      const cell = cells[idx];
+      if (!cell) continue;
+      const { entry, fitted } = cell;
 
-    svgCells.push(`
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cellX = outerPad + col * (cellWidth + gap);
+      const cellY = outerPad + row * (cellHeight + gap);
+
+      const safeLabel = escapeXml(truncateText(entry.label, 34));
+      const safeSub = escapeXml(truncateText(entry.sublabel, 28));
+
+      svgCells.push(`
       <rect x="${cellX}" y="${cellY}" width="${cellWidth}" height="${cellHeight}" rx="6" fill="#FFFFFF" stroke="#D5D8D2" stroke-width="1.5"/>
       <rect x="${cellX}" y="${cellY}" width="${cellWidth}" height="${headerHeight}" rx="6" fill="#ECECE6"/>
       <rect x="${cellX}" y="${cellY + headerHeight - 6}" width="${cellWidth}" height="6" fill="#ECECE6"/>
@@ -105,30 +131,55 @@ export async function renderContactSheet(options: {
       <text x="${cellX + 23}" y="${cellY + 25}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">${entry.number}</text>
       <text x="${cellX + 46}" y="${cellY + 25}" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#192522">${safeLabel}</text>
       <text x="${cellX + cellWidth - 12}" y="${cellY + 25}" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#52605C">${safeSub}</text>
-      <rect x="${imgLeft - 1}" y="${imgTop - 1}" width="${fitted.info.width + 2}" height="${fitted.info.height + 2}" fill="none" stroke="#E2E4DF" stroke-width="1"/>
+      <rect x="${cell.imageLeft - 1}" y="${cell.imageTop - 1}" width="${fitted.info.width + 2}" height="${fitted.info.height + 2}" fill="none" stroke="#E2E4DF" stroke-width="1"/>
     `);
 
-    composites.push({
-      input: fitted.data,
-      left: imgLeft,
-      top: imgTop,
-    });
-  }
+      composites.push({
+        input: fitted.data,
+        left: cell.imageLeft,
+        top: cell.imageTop,
+      });
+    }
 
-  const baseSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sheetWidth}" height="${sheetHeight}" viewBox="0 0 ${sheetWidth} ${sheetHeight}">
+    const baseSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sheetWidth}" height="${sheetHeight}" viewBox="0 0 ${sheetWidth} ${sheetHeight}">
     <rect width="${sheetWidth}" height="${sheetHeight}" fill="#F6F5F1"/>
     ${svgCells.join("")}
   </svg>`;
 
-  const rawSheet = await sharp(Buffer.from(baseSvg))
-    .composite(composites)
-    .png()
-    .toBuffer();
+    // The sheet goes straight to the encoder as pixels: an intermediate PNG would
+    // cost about 45 ms and would only be decoded again.
+    const rawSheet = await sharp(Buffer.from(baseSvg))
+      .composite(composites)
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const id = options.sheetId ?? "contact-sheet";
 
-  return encodeWithinBudget(
-    rawSheet,
-    options.sheetId ?? "contact-sheet",
-    maxBase64Bytes,
-    MAX_SHEET_SIZE,
+    return encodeRenderedPixels(
+      rawSheet.data,
+      rawSheet.info.width,
+      rawSheet.info.height,
+      rawSheet.info.channels,
+      id,
+      maxBase64Bytes,
+      MAX_SHEET_SIZE,
+    );
+  };
+
+  return cachedRender(
+    renderKey([
+      "sheet",
+      options.sheetId ?? null,
+      maxBase64Bytes,
+      entries.map((entry) => [
+        entry.number,
+        entry.id,
+        entry.label,
+        entry.sublabel,
+        entry.top ?? null,
+        entry.filePath,
+      ]),
+    ]),
+    render,
+    entries.map((entry) => entry.filePath),
   );
 }

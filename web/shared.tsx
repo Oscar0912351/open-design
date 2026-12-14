@@ -39,37 +39,44 @@ export function Dialog({
   );
 }
 
-export type Sample = Pick<
+/**
+ * What the grid, its filters and the search read. `/api/samples` sends only this,
+ * so the first screen does not carry the full record of every reference.
+ */
+export type SampleCard = Pick<
   InspectedElementOk,
-  | "id"
-  | "title"
-  | "kind"
-  | "viewport"
-  | "width"
-  | "height"
-  | "alt"
-  | "usage"
-  | "componentRef"
-  | "observation"
-  | "page"
-  | "details"
-  | "motionFrames"
-  | "code"
-  | "quality"
-  | "design"
-  | "similar"
+  "id" | "title" | "kind" | "viewport" | "width" | "height" | "alt"
 > & {
-  source: Pick<InspectedElementOk["source"], "title" | "origin" | "rights"> & {
-    owner?: string;
-  };
-  revision?: number;
   tags: string[];
-  archive?: boolean;
-  attribution?: string;
+  observation?: string;
+  motionFrames?: number;
   contextAvailable?: boolean;
+  quality?: number;
+  code?: Pick<NonNullable<InspectedElementOk["code"]>, "license">;
+  design?: Pick<
+    NonNullable<InspectedElementOk["design"]>,
+    "summary" | "theme" | "traits"
+  >;
+  source: { title: string; owner?: string };
+  /** Set by the local review list only. */
+  archive?: boolean;
 };
 
-export function group(item: Sample) {
+/** The full record, fetched per reference when a tile opens. */
+export type Sample = SampleCard & {
+  usage: InspectedElementOk["usage"];
+  componentRef?: string;
+  page?: InspectedElementOk["page"];
+  details?: InspectedElementOk["details"];
+  code?: InspectedElementOk["code"];
+  design?: NonNullable<InspectedElementOk["design"]>;
+  source: InspectedElementOk["source"];
+  revision?: number;
+  similar?: { id: string; title: string; kind: string }[];
+  attribution?: string;
+};
+
+export function group(item: SampleCard) {
   return item.kind === "website"
     ? "Websites"
     : item.kind === "interface"
@@ -77,7 +84,7 @@ export function group(item: Sample) {
       : "Elements";
 }
 
-export function imageUrl(item: Sample, context: boolean, motion = false) {
+export function imageUrl(item: SampleCard, context: boolean, motion = false) {
   if (item.archive) return `/api/archive/${item.id}`;
   return `/api/samples/${item.id}/${motion ? "frames" : context ? "context" : "original"}`;
 }
@@ -90,7 +97,7 @@ export function Preview({
   motion = false,
   agent = false,
 }: {
-  item: Sample;
+  item: SampleCard;
   context?: boolean;
   reading?: boolean;
   cover?: boolean;
@@ -131,6 +138,11 @@ export function Preview({
             set("ready");
           }}
           loading="lazy"
+          decoding="async"
+          {...(!context && !motion && !agent && {
+            width: item.width,
+            height: item.height,
+          })}
           src={`${agent ? "/api/samples/" + item.id + "/crop" : imageUrl(item, context, motion)}?attempt=${attempt}${cover && item.archive && item.kind === "website" ? "&cover=1" : ""}`}
         />
       )}
@@ -276,10 +288,24 @@ export function ClientSelect({
   );
 }
 
-export async function samples(path: string, signal: AbortSignal) {
+async function read<T>(path: string, signal: AbortSignal): Promise<T> {
   const res = await fetch(path, { signal });
   if (!res.ok) throw new Error("Cannot load library");
-  return (await res.json()) as Sample[];
+  return (await res.json()) as T;
+}
+
+export function samples(path: string, signal: AbortSignal) {
+  return read<SampleCard[]>(path, signal);
+}
+
+/** The local review list serves full records, so it skips the detail request. */
+export function records(path: string, signal: AbortSignal) {
+  return read<Sample[]>(path, signal);
+}
+
+/** One full reference record, requested when its tile opens. */
+export function detail(id: string, signal: AbortSignal) {
+  return read<Sample>(`/api/samples/${encodeURIComponent(id)}`, signal);
 }
 
 export function readSaved() {

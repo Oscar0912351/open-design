@@ -5,7 +5,7 @@ import {
   clients,
   Dialog,
   Preview,
-  samples,
+  detail as fetchDetail,
   type Sample,
 } from "./shared";
 const names = [
@@ -48,7 +48,6 @@ export const briefs: [
     ids: ["lp-tale-dev", "lp-brand-ai", "lp-plnty-app"],
   },
 ];
-const picks = briefs.flatMap((b) => b.ids).join(",");
 function credit(x: Sample) {
   const title = x.title.replace(/ \/ Landing page$/, "");
   return x.source.owner && title !== x.source.owner
@@ -66,7 +65,7 @@ export function Landing() {
   const link = "#connect?brief=" + String(index);
   useEffect(() => {
     const abort = new AbortController();
-    void samples("/api/samples?ids=" + picks, abort.signal)
+    void Promise.all(briefs.flatMap((b) => b.ids).map((id) => fetchDetail(id, abort.signal)))
       .then((result) => {
         if (!abort.signal.aborted) set(result);
       })

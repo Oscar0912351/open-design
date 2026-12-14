@@ -163,7 +163,181 @@ takes a `brief` and gives the same steps in one message.
 Directions are suggestions from automatic traits and embeddings. The agent
 picks one itself, and the images are what it should trust.
 
+## Performance
+
+The preview serves the sample library from one process. These choices keep the
+first load and agent calls cheap.
+
+- `GET /api/samples` builds the list once per process and serves it with an
+  `ETag` (304 when unchanged), `Cache-Control: private, max-age=300` and Brotli or
+  gzip. It carries only what the grid, its filters and the search read: id, title,
+  kind, viewport, size, alt text, tags, the design summary and traits, the theme
+  and the licence name. That is 2.37 MB of the 4.38 MB a full record list had.
+- `GET /api/samples/:id` returns the full record for one reference (design notes
+  and palette, source and rights, code details, similar references) when its tile
+  opens. Both routes read the same rights-filtered list, so a record that the
+  catalog does not allow has no card and no detail.
+- Built HTML, JavaScript and CSS are Brotli or gzip compressed. Hashed files under
+  `/assets/` are `immutable` for a year; original and motion images are cached for
+  a day.
+- Rendered MCP images (crop, motion, context and contact sheet) are cached in
+  process memory and in a size-capped directory under `.local/render-cache`. A key
+  holds the asset path and the request parameters only, never an owner, key or
+  prompt, because every image derives from the published fixtures. Memory keeps up
+  to 96 MB and 160 images for 15 minutes; the disk copy keeps 256 MB, drops the
+  oldest files first, writes files over 8 MB never, and adds the size and mtime of
+  the source files to its key, so new fixtures never serve an old render. A
+  restarted server reads finished images from there instead of running sharp again.
+- Rendered PNGs use zlib level 6 instead of 9: about 5% more bytes for a third of
+  the encode time, with the same pixels.
+- Rendered images ship as the smaller of PNG and high-quality JPEG (see below).
+- Contact sheet entries render in parallel, and a crop decodes its source once.
+- Browsing memoizes the search words of every record; the library filters with a
+  prepared lowercase search text and defers the query while typing.
+
+### Browser-side numbers
+
+`node dist/scripts/bench-web.js --base=http://127.0.0.1:18975 --runs=3` drives the
+installed Chrome or Edge over the DevTools protocol; it needs no extra dependency.
+It opens `/#library` at 1280x900 with the HTTP cache disabled, waits for the first
+tile to paint, scrolls the whole gallery, types one search, then opens the first
+tile and waits for its dialog. Options:
+`--net=slow` emulates 4 Mbit/s with 70 ms RTT, `--block=<url pattern>` blocks
+requests, `--skip=scroll,filter` stops after the load phase, `--query=<text>` sets
+the search, `--shot=<file>` saves a screenshot of the open dialog, and `--label`
+and `--out=<file>` name the run and write JSON.
+
+Median of 4 runs per column, same machine and fixtures; the baseline is the
+previous build from `git worktree add <dir> HEAD` on a second port. Each run also
+opens the first tile and waits for its dialog to show fields (`--shot=<file>`
+saves a screenshot of that state).
+
+| | before, localhost | now, localhost | before, 4 Mbit/s | now, 4 Mbit/s |
+|---|---|---|---|---|
+| first tile painted | 286 ms | 187 ms | 12 373 ms | 1 724 ms |
+| largest contentful paint | 298 ms | 192 ms | 12 654 ms | 1 996 ms |
+| first screen bytes | 6 767 KB | 1 363 KB | 6 155 KB | 751 KB |
+| ... `/api/samples` | 5 563 KB | 387 KB | 5 563 KB | 387 KB |
+| ... tile images | 822 KB | 822 KB | 210 KB | 210 KB |
+| requests, first screen | 22 | 22 | 12 | 12 |
+| main-thread task, load | 169 ms | 151 ms | 402 ms | 183 ms |
+| worst frame gap, load | 91 ms | 34 ms | 0 ms | 0 ms |
+| scroll: task / worst gap | 112 / 0 ms | 108 / 0 ms | 173 / 0 ms | 172 / 0 ms |
+| one search: task / worst gap | 153 / 0 ms | 154 / 0 ms | 182 / 0 ms | 174 / 0 ms |
+| open one tile: click to fields | 18 ms | 21 ms | 18 ms | 131 ms |
+| ... detail request | 0 B | 964 B | 0 B | 964 B |
+| dialog fields | 8 | 8 | 8 | 8 |
+| decoded vs displayed px | 5.7 / 0.5 Mpx | 5.7 / 0.7 Mpx | 5.7 / 0.5 Mpx | 5.7 / 0.7 Mpx |
+
+Where each number comes from: bytes and requests are `transferSize` from
+`PerformanceResourceTiming` per phase (the detail row counts `/api/samples/<id>`
+without a view segment); first tile is a page probe that waits for the first grid
+image to decode; LCP is the `largest-contentful-paint` observer; task time is the
+`TaskDuration` delta from `Performance.getMetrics` over the phase; frame gaps come
+from a `requestAnimationFrame` probe and only gaps over 50 ms are counted; the
+dialog row is measured in the page from the click to the rendered field list.
+
+Chromium in headless mode emits no `longtask` entries, so blocking work is reported
+as the main-thread `TaskDuration` delta plus frame gaps. Script time during load is
+35-40 ms of the task time; the worst gap also appears with the catalog request
+blocked (131 ms task, 107 ms gap), so the rest is application boot.
+
+The before column also lacks response compression, which the current build adds.
+To separate the two, the same build from before this change answered
+`/api/samples` with 627 366 B Brotli (4 383 821 B raw) and the split brought that to
+395 900 B Brotli (2 367 437 B raw), 37% less; one full record is 643 B Brotli
+(1 519 B raw). The dialog is `Loading reference…` until the record arrives, then
+shows the same eight fields as before, plus design notes, related references and
+the source links.
+
+### MCP image payloads
+
+Every rendered image used to go out as PNG whenever it fit the 2 MiB budget. A
+contact sheet of six references is photographic, so PNG cost 1.26 MB where the
+same pixels cost about 0.3 MB as JPEG.
+
+PNG is now only encoded where it can still win. Across 86 real catalog images (80
+crops from every kind, 6 sheets) PNG was never smaller than quality-86 JPEG, not
+even for flat mockups: the flattest file was 9 KB as PNG and 3 KB as JPEG. Crops,
+sheets and context views are therefore encoded once, as JPEG, straight from the
+pixels they already have: the intermediate PNG that a sheet and a context view
+used to build is gone, and so is the second encode.
+
+The JPEG settings are the measured trade. mozjpeg's trellis search and scan
+optimisation cost 85 ms on a 1536x1528 sheet for about 10% fewer bytes, so they
+stay off; quality is 92 up to a megapixel and 86 above it. Resolution is unchanged:
+1600 px on the long side for crops, motion frames and context views, 1536x1536 for
+contact sheets. The tool names, input schemas and response fields are the same;
+only `mimeType` follows the bytes. A 1:1 look at a sheet and a 1440x1000 slice
+showed every label, number and body line readable in the JPEG the tools now send.
+
+Payload per call, from `node dist/scripts/bench-mcp.js` on the same fixtures:
+
+| call | before | after | |
+|---|---|---|---|
+| `explore_elements` index | 1 261 KB | 306 KB | −76% |
+| `explore_elements` query + theme | 1 494 KB | 312 KB | −79% |
+| `explore_elements` like | 906 KB | 226 KB | −75% |
+| `explore_elements` kind=hero | 445 KB | 489 KB | +10% |
+| `inspect_elements` crop | 290 KB | 76 KB | −74% |
+| `inspect_elements` crop slice | 366 KB | 103 KB | −72% |
+| `inspect_elements` crop, 3 ids | 1 233 KB | 458 KB | −63% |
+| `inspect_elements` motion | 470 KB | 94 KB | −80% |
+| `inspect_elements` context | 301 KB | 64 KB | −79% |
+| `suggest_directions` | 1 555 KB | 292 KB | −81% |
+
+The two cases that already went out as JPEG grow by 10%, because the trellis search
+that made them smaller is off. Paying it back would add 85 ms to every cold sheet,
+which is exactly the regression this build removes.
+
+Cold calls (nothing in memory, cache directory removed) are at or below the old
+build, because one JPEG from raw pixels is cheaper than a PNG encode, a second
+encode or an intermediate PNG:
+
+| case | cold p50/p95 before | cold p50/p95 after | restart p50/p95 | warm p50/p95 after |
+|---|---|---|---|---|
+| `explore_elements` index | 273 / 297 ms | 255 / 264 ms | 25 / 32 ms | 16 / 26 ms |
+| `suggest_directions` | 514 / 529 ms | 522 / 527 ms | 25 / 28 ms | 14 / 18 ms |
+| `inspect_elements` crop | 304 / 306 ms | 286 / 308 ms | 15 / 18 ms | 15 / 16 ms |
+| `inspect_elements` context | 486 / 491 ms | 406 / 416 ms | 15 / 18 ms | 15 / 17 ms |
+
+Median of two cold runs of 3 samples each, alternating the old and the new build in
+the same session; the spread between runs is 10-20 ms. `suggest_directions` is
+level: its six tall previews spend their time in the source decode, not in the
+encoder. "Restart" is the same call with an empty memory and a warm cache
+directory, which is what an agent sees after a redeploy: 15-32 ms instead of
+286-522 ms. `BENCH_DISK_COLD=1` drops the cache directory before every cold call
+and measures the one true first render; without it the cold column reuses the disk.
+Warm calls stay at 14-16 ms.
+
+### Thumbnails: measured and left out
+
+The first screen fetches 822 KB of original tiles on a fast link and decodes
+5.7 Mpx into 0.7 Mpx of display. Resized variants were judged against the runs
+above and not added:
+
+- First paint is gated by the catalog response. Tile requests start only when the
+grid mounts, so a smaller tile cannot make the first tile paint earlier.
+- Scrolling all 60 tiles showed no frame gap over 50 ms and 100-182 ms of
+main-thread work across a ~4 s scroll, with originals in both builds.
+- The 8x decode-to-display ratio costs memory (about 23 MB RGBA for the visible
+tiles) but did not become measured jank here.
+- Rendering on demand costs 65-264 ms of sharp decode per new image on the same
+process that serves the catalog, which makes a first visit slower, not faster.
+
+The catalog response was the largest remaining bucket, so the grid fields and the
+full record are now split (see the list route above). What is left of the first
+screen is tile images, 822 KB on a fast link. If the gallery grows past the 60
+initial tiles or mobile traffic matters, that is the lever to revisit with the
+same script on a phone profile: at device pixel ratio 3 a tile decodes nine times
+the pixels shown here.
+
 ## Verification
 
 `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
 The Central contract tests use a local provider double; no production calls.
+
+`node dist/scripts/bench-mcp.js` prints local MCP timings per tool (cold and warm
+p50 and p95, response size) plus the direct phase breakdown. Set `BENCH_ITERS` and
+`BENCH_COLD` to change the sample counts; `BENCH_DISK_COLD=1` also clears the
+render cache on disk before each cold call.

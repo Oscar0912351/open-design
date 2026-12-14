@@ -110,13 +110,19 @@ const BRIEF_STOPWORDS = new Set([
   "looks", "app", "people", "use", "good", "great", "nice", "cool",
 ]);
 
+const wordsCache = new WeakMap<CatalogElementRecord, string[]>();
+
 function recordWords(record: CatalogElementRecord): string[] {
-  return wordsOf(
+  const cached = wordsCache.get(record);
+  if (cached) return cached;
+  const words = wordsOf(
     [
       record.title, record.kind, ...record.tags, ...(record.design?.traits ?? []), record.observation,
       record.alt, record.design?.summary, record.source.title, record.source.owner,
     ].join(" "),
   );
+  wordsCache.set(record, words);
+  return words;
 }
 
 /** Meaningful, de-duplicated words of a free-text design brief (at most 12). */
@@ -132,7 +138,18 @@ export function matchedTerms(record: CatalogElementRecord, terms: string[]): str
 }
 
 /** Lower is better: 0 exact, 1 phrase in title/tags/traits, 2 phrase elsewhere or every term, +1 per missing term. */
+// Only the last query per record is kept, so the cache stays bounded by the catalog size.
+const rankCache = new WeakMap<CatalogElementRecord, { query: string; rank: number | null }>();
+
 function computeSearchRank(record: CatalogElementRecord, normalizedQuery: string): number | null {
+  const last = rankCache.get(record);
+  if (last && last.query === normalizedQuery) return last.rank;
+  const rank = computeSearchRankUncached(record, normalizedQuery);
+  rankCache.set(record, { query: normalizedQuery, rank });
+  return rank;
+}
+
+function computeSearchRankUncached(record: CatalogElementRecord, normalizedQuery: string): number | null {
   const normTitle = normalizeText(record.title);
   const normKind = normalizeText(record.kind);
   if (normTitle === normalizedQuery || normKind === normalizedQuery) return 0;
@@ -148,7 +165,7 @@ function computeSearchRank(record: CatalogElementRecord, normalizedQuery: string
   const allTokens = normalizedQuery.split(/[\s,/]+/).filter(Boolean);
   const meaningful = allTokens.filter((token) => !STOPWORDS.has(token));
   const tokens = meaningful.length > 0 ? meaningful : allTokens;
-  const words = wordsOf([normTitle, normKind, ...labels, prose].join(" "));
+  const words = recordWords(record);
   const missing = tokens.filter((token) => !matchesToken(words, token)).length;
   if (missing > Math.floor(tokens.length / 2)) return null;
   return 2 + missing;

@@ -21,7 +21,7 @@ import {
   preferredClient,
   readSaved,
   samples,
-  type Sample,
+  type SampleCard,
   readCollections,
 } from "./shared";
 import "./console.css";
@@ -323,7 +323,7 @@ function RecentReferences({ rows }: { rows: RequestRow[] }) {
     .sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0))
     .slice(0, 3)
     .join(",");
-  const [refs, set] = useState<Sample[]>();
+  const [refs, set] = useState<SampleCard[]>();
   const [failed, fail] = useState(false);
   useEffect(() => {
     if (!ids) return;

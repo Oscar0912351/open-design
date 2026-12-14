@@ -111,10 +111,19 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
         }],
       });
       const [image] = extractImages(result.content as { type: string; data?: string; mimeType?: string }[]);
-      const pixels = await sharp(Buffer.from(image?.data ?? "", "base64")).removeAlpha().raw().toBuffer();
+      const returned = sharp(Buffer.from(image?.data ?? "", "base64"));
+      const returnedMeta = await returned.metadata();
+      expect(returnedMeta.width).toBe(1440);
+      expect(returnedMeta.height).toBe(628);
+      const pixels = await returned.removeAlpha().raw().toBuffer();
       const expected = await sharp(repo.resolveAssetPath("library/sites/clerk-full.avif"))
         .extract({ top: 7000, left: 0, width: 1440, height: 628 }).removeAlpha().raw().toBuffer();
-      expect(pixels.equals(expected)).toBe(true);
+      // The slice is the requested region at full resolution; lossy encoding may
+      // soften pixels, so compare by mean channel difference instead of equality.
+      expect(pixels.length).toBe(expected.length);
+      let totalDifference = 0;
+      for (let i = 0; i < pixels.length; i += 1) totalDifference += Math.abs((pixels[i] ?? 0) - (expected[i] ?? 0));
+      expect(totalDifference / pixels.length).toBeLessThan(6);
       expect((await inspect("site-clerk", 9)).structuredContent).toMatchObject({ status: "unavailable" });
       for (const withdrawn of ["loopy", "chiang-v4", "site-tempo", "ref-mizu", "archive-linear-full", "el-nav-05"]) {
         expect((await inspect(withdrawn)).structuredContent).toMatchObject({ status: "unavailable" });
@@ -169,7 +178,9 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
       const indexImages = extractImages(indexContent);
       expect(indexImages.length).toBe(1);
       const indexImgMeta = await sharp(Buffer.from(indexImages[0]?.data ?? "", "base64")).metadata();
-      expect(indexImgMeta.format).toBe("png");
+      // Rendered images are the smaller of PNG and JPEG; the block must match the bytes.
+      expect(["png", "jpeg"]).toContain(indexImgMeta.format);
+      expect(indexImages[0]?.mimeType).toBe(`image/${indexImgMeta.format}`);
       expect(indexImgMeta.width).toBeGreaterThan(200);
 
       // 2. Browse navigation page 1 & page 2
@@ -307,9 +318,9 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
       }>;
       const images = extractImages(blocks);
       expect(images).toHaveLength(1);
-      expect(images[0]?.mimeType).toBe("image/png");
       const sheet = await sharp(Buffer.from(images[0]?.data ?? "", "base64")).metadata();
-      expect(sheet.format).toBe("png");
+      expect(["png", "jpeg"]).toContain(sheet.format);
+      expect(images[0]?.mimeType).toBe(`image/${sheet.format}`);
       expect(sheet.width).toBeLessThanOrEqual(1536);
       expect(sheet.height).toBeLessThanOrEqual(1536);
 

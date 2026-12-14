@@ -179,6 +179,14 @@ export async function inspectElements(
       contextAvailable,
       ...(record.motionFrames ? { motionFrames: record.motionFrames } : {}),
       ...(record.code ? { code: publicCode(record.code) } : {}),
+      ...(record.quality !== undefined ? { quality: record.quality } : {}),
+      ...(record.design ? { design: record.design } : {}),
+      ...(record.similar?.length ? {
+        similar: record.similar
+          .map((similarId) => repository.getAllowedElementById(similarId))
+          .filter((item) => item !== undefined)
+          .map(({ id, title, kind }) => ({ id, title, kind })),
+      } : {}),
       ...(page ? { page: { id: page.id, title: page.title } } : {}),
       ...(website ? {
         sliceCount,

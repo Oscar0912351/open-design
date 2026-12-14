@@ -57,6 +57,21 @@ export const codeSchema = z.object({
 });
 export type CatalogCode = z.infer<typeof codeSchema>;
 
+export const THEMES = ["dark", "light", "mixed"] as const;
+export type Theme = (typeof THEMES)[number];
+
+/**
+ * Automatically derived design notes: theme and palette are measured from the
+ * pixels, traits come from zero-shot image classification, so treat them as hints.
+ */
+export const designSchema = z.object({
+  summary: z.string().min(1),
+  theme: z.enum(THEMES),
+  palette: z.array(z.string().regex(/^#[0-9A-F]{6}$/)).max(8),
+  traits: z.array(z.string().min(1).regex(/^[a-z0-9][a-z0-9-]*$/)),
+});
+export type CatalogDesign = z.infer<typeof designSchema>;
+
 export const catalogElementRecordSchema = z.object({
   id: z.string().min(1).regex(/^[a-z0-9][a-z0-9-]*$/),
   revision: z.number().int().min(1),
@@ -79,6 +94,11 @@ export const catalogElementRecordSchema = z.object({
   motionPath: z.string().min(1).optional(),
   motionFrames: z.number().int().min(2).optional(),
   code: codeSchema.optional(),
+  /** Curation rank from 1 to 100 within pages or components; higher is browsed first. */
+  quality: z.number().int().min(1).max(100).optional(),
+  design: designSchema.optional(),
+  /** Visually closest references from other sources, closest first. */
+  similar: z.array(z.string().min(1)).max(12).optional(),
 });
 export type CatalogElementRecord = z.infer<typeof catalogElementRecordSchema>;
 
@@ -107,6 +127,8 @@ export const exploreInputSchema = z
       .max(120, "query must be at most 120 characters")
       .optional(),
     code: z.boolean().optional(),
+    theme: z.enum(THEMES).optional(),
+    like: z.string().trim().min(1).max(200).optional(),
     cursor: z.string().min(1).optional(),
     limit: z
       .number()
@@ -154,6 +176,8 @@ export interface ExploreItemSummary {
   usage: UsageKind;
   motionFrames?: number;
   code?: { license: string; files: number };
+  quality?: number;
+  design?: CatalogDesign;
   kindCount?: number;
 }
 
@@ -202,6 +226,9 @@ export interface InspectedElementOk {
   contextAvailable: boolean;
   motionFrames?: number;
   code?: Omit<CatalogCode, "path">;
+  quality?: number;
+  design?: CatalogDesign;
+  similar?: { id: string; title: string; kind: string }[];
   page?: { id: string; title: string };
   details?: { id: string; title: string; kind: string }[];
   sliceCount?: number;

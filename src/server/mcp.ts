@@ -5,6 +5,7 @@ import { browseCatalog } from "../catalog/browse.js";
 import {
   EXPLORE_MODES,
   INSPECT_VIEWS,
+  THEMES,
   VIEWPORTS,
   type CatalogRepository,
   type ExploreCatalogResult,
@@ -29,13 +30,15 @@ function formatExploreText(result: ExploreCatalogResult): string {
 
   const header =
     result.mode === "index"
-      ? `Open Design visual index (${result.total} kinds, catalog ${result.catalogVersion}). Call explore_elements({ kind: "<slug>" }) to browse a category, explore_elements({ mode: "elements" }) to browse all elements, or add code: true to see only references that ship source code.`
-      : `Open Design elements (${result.items.length} of ${result.total} shown, catalog ${result.catalogVersion}). Call inspect_elements({ ids: ["..."], view: "crop" | "motion" | "context" | "code" }) to look closely at 1-3 items; view "motion" works where motion frames are listed and view "code" where a code licence is listed.`;
+      ? `Open Design visual index (${result.total} kinds, catalog ${result.catalogVersion}). Each kind is shown with its highest-ranked reference. Call explore_elements({ kind: "<slug>" }) to browse a category, explore_elements({ query: "editorial serif luxury" }) to search by look, mood, industry or colour, add theme: "dark" | "light", or code: true for references that ship source code.`
+      : `Open Design elements (${result.items.length} of ${result.total} shown, catalog ${result.catalogVersion}). Ordered by relevance, then rank (best first). Design notes are automatic hints from the pixels; trust the image over the words. Call inspect_elements({ ids: ["..."], view: "crop" | "motion" | "context" | "code" }) to look closely at 1-3 items; view "motion" works where motion frames are listed and view "code" where a code licence is listed. explore_elements({ like: "<id>" }) shows visually similar references from other makers.`;
 
   const lines = result.items.map((item) => {
     const countSuffix = item.kindCount !== undefined ? ` (${item.kindCount} items)` : "";
     const code = result.mode === "elements" && item.code ? ` | code ${item.code.license}` : "";
-    return `${item.number}. ${item.id} (rev ${item.revision}) | ${item.kind}${countSuffix} | "${item.title}" | ${item.viewport} ${item.width}x${item.height} | ${item.usage}${result.mode === "elements" && item.motionFrames ? ` | motion ${item.motionFrames} frames` : ""}${code}`;
+    const quality = item.quality !== undefined ? ` | rank ${item.quality}/100` : "";
+    const line = `${item.number}. ${item.id} (rev ${item.revision}) | ${item.kind}${countSuffix} | "${item.title}" | ${item.viewport} ${item.width}x${item.height} | ${item.usage}${quality}${result.mode === "elements" && item.motionFrames ? ` | motion ${item.motionFrames} frames` : ""}${code}`;
+    return item.design ? `${line}\n   ${item.design.summary}` : line;
   });
 
   const footer = result.nextCursor
@@ -86,6 +89,14 @@ function formatInspectSummary(result: InspectResult): string {
       if (entry.code.sourceUrl) parts.push(`source: ${entry.code.sourceUrl}`);
       parts.push(`licence: ${entry.code.license} · ${entry.code.licenseUrl}`);
     }
+    if (entry.quality !== undefined) parts.push(`rank ${entry.quality}/100`);
+    if (entry.design) {
+      parts.push(`design (automatic): ${entry.design.summary}`);
+      if (entry.design.traits.length) parts.push(`traits: ${entry.design.traits.join(", ")}`);
+    }
+    if (entry.similar?.length) {
+      parts.push(`similar: ${entry.similar.map((s) => `${s.id} (${s.kind})`).join(", ")}; or explore_elements({ like: "${entry.id}" }) to see them`);
+    }
     if (entry.page) parts.push(`Full reference: ${entry.page.title} (${entry.page.id})`);
     if (entry.source.rights === "licensed" || entry.source.rights === "reference") parts.push(`Source: ${entry.source.owner} · ${entry.source.origin}`);
     if (entry.sliceCount) {
@@ -126,7 +137,7 @@ export function createOpenDesignMcpServer(repository: CatalogRepository): McpSer
     {
       title: "Explore visual UI elements",
       description:
-        "Browse visual inspiration collected from working designers and design communities. Call with {} for a category index, kind='website' for whole sites, or any other kind from the index for interactions, motion, 3D, heroes and components. Search with query. Compare up to six references and paginate via nextCursor. Use inspect_elements for a closer still, motion frames, full pages, readable slices and, where a code licence is listed, the published source. Set code=true to list only references with source. References are for inspiration: study the idea and build your own version, do not reproduce the work.",
+        "Browse visual inspiration collected from working designers and design communities. Call with {} for a category index, kind='website' for whole sites, or any other kind from the index for interactions, motion, 3D, heroes and components. Search with query by look, mood, industry or colour; filter dark or light pages with theme; find visually similar work with like=<id>. Results are ranked best first. Compare up to six references and paginate via nextCursor. Use inspect_elements for a closer still, motion frames, full pages, readable slices and, where a code licence is listed, the published source. Set code=true to list only references with source. References are for inspiration: study the idea and build your own version, do not reproduce the work.",
       inputSchema: {
         mode: z
           .enum(EXPLORE_MODES)
@@ -143,11 +154,19 @@ export function createOpenDesignMcpServer(repository: CatalogRepository): McpSer
         query: z
           .string()
           .optional()
-          .describe("Optional search across title, kind, tags, and observation (max 120 chars)"),
+          .describe("Search by look, mood, layout, industry, colour or name, e.g. 'dark futuristic ai', 'serif editorial', 'bento grid' (max 120 chars). Partial matches are allowed and ranked lower."),
         code: z
           .boolean()
           .optional()
           .describe("true to list only references that ship source code or an install command"),
+        theme: z
+          .enum(THEMES)
+          .optional()
+          .describe("Filter by measured overall brightness: dark, light or mixed"),
+        like: z
+          .string()
+          .optional()
+          .describe("Element ID: list the visually closest references from other makers, closest first"),
         cursor: z
           .string()
           .optional()

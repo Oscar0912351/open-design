@@ -195,4 +195,42 @@ describe("Task 03 browseCatalog", () => {
     const res = browseCatalog(customRepo, { mode: "elements" });
     expect(res.items.map((i) => i.id)).toEqual([sample.id]);
   });
+  it("ranks by curation, matches design language, filters theme and finds similar work", () => {
+    const base = repo.listAllowedElements()[0];
+    if (!base) throw new Error("Expected at least one fixture element");
+    const make = (id: string, quality: number, theme: "dark" | "light", traits: string[], similar: string[] = []): CatalogElementRecord => ({
+      ...base,
+      id,
+      kind: "hero",
+      title: `Hero ${id}`,
+      tags: ["hero"],
+      quality,
+      similar,
+      design: { summary: `${theme} hero`, theme, palette: ["#000000"], traits },
+    });
+    const records = [
+      make("a", 40, "light", ["minimal"]),
+      make("b", 95, "dark", ["luxury", "serif-type"], ["c", "a"]),
+      make("c", 70, "dark", ["luxury"]),
+    ];
+    const ranked: CatalogRepository = {
+      catalogVersion: "ranking-test",
+      listAllowedElements: () => records,
+      getAllowedElementById: (id) => records.find((r) => r.id === id),
+      resolveAssetPath: (p) => repo.resolveAssetPath(p),
+    };
+
+    expect(browseCatalog(ranked, { kind: "hero" }).items.map((i) => i.id)).toEqual(["b", "c", "a"]);
+    expect(browseCatalog(ranked, {}).items[0]?.id).toBe("b");
+    expect(browseCatalog(ranked, { query: "elegant serif" }).items.map((i) => i.id)).toEqual(["b", "c"]);
+    expect(browseCatalog(ranked, { query: "clean" }).items.map((i) => i.id)).toEqual(["a"]);
+    expect(browseCatalog(ranked, { theme: "dark" }).items.map((i) => i.id)).toEqual(["b", "c"]);
+    expect(browseCatalog(ranked, { like: "b" }).items.map((i) => i.id)).toEqual(["c", "a"]);
+    expect(browseCatalog(ranked, { like: "missing" }).errors?.[0]?.field).toBe("like");
+
+    const first = browseCatalog(ranked, { like: "b", limit: 1 });
+    const next = browseCatalog(ranked, { like: "b", limit: 1, cursor: first.nextCursor ?? "" });
+    expect(next.items.map((i) => i.id)).toEqual(["a"]);
+    expect(browseCatalog(ranked, { like: "c", limit: 1, cursor: first.nextCursor ?? "" }).status).toBe("invalid_input");
+  });
 });

@@ -7,7 +7,9 @@ import {
   type ExploreItemSummary,
   type ExploreMode,
   type FieldError,
+  type Theme,
   type Viewport,
+  THEMES,
 } from "./contract.js";
 
 const DEFAULT_LIMIT = 6;
@@ -20,6 +22,8 @@ const cursorPayloadSchema = z.object({
   viewport: z.enum(["desktop", "mobile", "unknown"]).nullable(),
   query: z.string().nullable(),
   code: z.boolean().default(false),
+  theme: z.enum(THEMES).nullable().default(null),
+  like: z.string().nullable().default(null),
   afterKey: z.tuple([z.number().int(), z.string(), z.string()]),
 });
 
@@ -52,37 +56,78 @@ function decodeCursor(raw: string): CursorPayload | null {
   }
 }
 
+const STOPWORDS = new Set([
+  "a", "an", "the", "and", "or", "with", "for", "of", "in", "on", "to", "that", "like",
+  "style", "styled", "design", "designs", "ui", "some", "very",
+]);
+
+// Agents describe what they want in their own words; map common phrasings onto catalog traits.
+const SYNONYMS: Record<string, string[]> = {
+  elegant: ["luxury"], premium: ["luxury"], luxurious: ["luxury"], exclusive: ["luxury"], upscale: ["luxury"],
+  clean: ["minimal"], minimalist: ["minimal"], minimalistic: ["minimal"], simple: ["minimal"],
+  magazine: ["editorial"], frosted: ["glassmorphism"], glass: ["glassmorphism"], glow: ["neon-glow"],
+  "3d": ["3d-render"], render: ["3d-render"], noise: ["grain-texture"], grain: ["grain-texture"], grainy: ["grain-texture"],
+  saas: ["productivity", "developer-tool", "ai-product"], portfolio: ["agency"], studio: ["agency"],
+  shop: ["ecommerce"], store: ["ecommerce"], commerce: ["ecommerce"], fashion: ["ecommerce"],
+  finance: ["fintech"], bank: ["fintech"], banking: ["fintech"], payment: ["fintech"], payments: ["fintech"],
+  web3: ["crypto"], blockchain: ["crypto"], ai: ["ai-product"], dev: ["developer-tool"], developer: ["developer-tool"],
+  devtools: ["developer-tool"], chart: ["data-viz"], graph: ["data-viz"], analytics: ["data-viz"],
+  dashboard: ["data-viz", "interface"], landing: ["website", "landing-page"], typography: ["type"], font: ["type"],
+  serif: ["serif-type"], mono: ["mono-type"], monospace: ["mono-type"], animation: ["motion"], animated: ["motion"],
+  moving: ["motion"], interior: ["architecture"], bento: ["bento-grid"], scifi: ["futuristic"], "sci-fi": ["futuristic"],
+  techy: ["futuristic"], vintage: ["retro"], y2k: ["retro"], fun: ["playful"], colorful: ["playful"], colourful: ["playful"],
+  moody: ["cinematic"], atmospheric: ["cinematic"], photo: ["photography"], photos: ["photography"],
+  illustrated: ["illustration"], doodle: ["hand-drawn"],
+};
+
+function singular(token: string): string {
+  return token.length > 3 && token.endsWith("s") && !token.endsWith("ss") ? token.slice(0, -1) : token;
+}
+
+function wordsOf(text: string): string[] {
+  const words = new Set<string>();
+  for (const raw of text.toLowerCase().split(/[^a-z0-9-]+/)) {
+    if (!raw) continue;
+    words.add(raw);
+    words.add(singular(raw));
+    if (raw.includes("-")) for (const part of raw.split("-")) if (part) words.add(singular(part));
+  }
+  return [...words];
+}
+
+function matchesToken(words: string[], token: string): boolean {
+  const alternates = [token, singular(token), ...(SYNONYMS[token] ?? [])];
+  return alternates.some((alt) =>
+    words.some((word) => word === alt || (alt.length >= 4 && word.startsWith(alt))),
+  );
+}
+
+/** Lower is better: 0 exact, 1 phrase in title/tags/traits, 2 phrase elsewhere or every term, +1 per missing term. */
 function computeSearchRank(record: CatalogElementRecord, normalizedQuery: string): number | null {
   const normTitle = normalizeText(record.title);
   const normKind = normalizeText(record.kind);
-  if (normTitle === normalizedQuery || normKind === normalizedQuery) {
-    return 0;
-  }
+  if (normTitle === normalizedQuery || normKind === normalizedQuery) return 0;
 
-  const normalizedTags = record.tags.map(normalizeText);
-  if (normalizedTags.some((tag) => tag === normalizedQuery || tag.includes(normalizedQuery))) {
-    return 1;
-  }
+  const labels = [...record.tags, ...(record.design?.traits ?? [])].map(normalizeText);
+  if (normTitle.includes(normalizedQuery) || labels.some((tag) => tag.includes(normalizedQuery))) return 1;
 
-  const observation = normalizeText([record.observation, record.alt, record.source.title].join(" "));
-  if (
-    normTitle.includes(normalizedQuery) ||
-    normKind.includes(normalizedQuery) ||
-    observation.includes(normalizedQuery)
-  ) {
-    return 2;
-  }
+  const prose = normalizeText(
+    [record.observation, record.alt, record.design?.summary, record.source.title, record.source.owner].join(" "),
+  );
+  if (prose.includes(normalizedQuery)) return 2;
 
-  // Multi-token AND match across title, kind, tags, observation
-  const tokens = normalizedQuery.split(" ").filter(Boolean);
-  if (tokens.length > 1) {
-    const haystack = [normTitle, normKind, ...normalizedTags, observation].join(" ");
-    if (tokens.every((token) => haystack.includes(token))) {
-      return 2;
-    }
-  }
+  const allTokens = normalizedQuery.split(/[\s,/]+/).filter(Boolean);
+  const meaningful = allTokens.filter((token) => !STOPWORDS.has(token));
+  const tokens = meaningful.length > 0 ? meaningful : allTokens;
+  const words = wordsOf([normTitle, normKind, ...labels, prose].join(" "));
+  const missing = tokens.filter((token) => !matchesToken(words, token)).length;
+  if (missing > Math.floor(tokens.length / 2)) return null;
+  return 2 + missing;
+}
 
-  return null;
+/** Packs relevance and curation into the cursor's numeric slot: relevance first, then best quality. */
+function orderValue(rank: number, record: CatalogElementRecord): number {
+  return rank * 1000 + (100 - (record.quality ?? 50));
 }
 
 function toFieldErrors(error: z.ZodError): FieldError[] {
@@ -98,9 +143,11 @@ function resolveMode(input: {
   viewport?: Viewport | undefined;
   query?: string | undefined;
   code?: boolean | undefined;
+  theme?: Theme | undefined;
+  like?: string | undefined;
 }): ExploreMode {
   if (input.mode) return input.mode;
-  if (input.kind || input.viewport || input.query || input.code) return "elements";
+  if (input.kind || input.viewport || input.query || input.code || input.theme || input.like) return "elements";
   return "index";
 }
 
@@ -122,6 +169,8 @@ function toSummary(
     usage: record.usage,
     ...(record.motionFrames ? { motionFrames: record.motionFrames } : {}),
     ...(record.code ? { code: { license: record.code.license, files: record.code.files?.length ?? 0 } } : {}),
+    ...(record.quality !== undefined ? { quality: record.quality } : {}),
+    ...(record.design ? { design: record.design } : {}),
     ...(kindCount !== undefined ? { kindCount } : {}),
   };
 }
@@ -154,8 +203,10 @@ export function browseCatalog(
   const normViewport = input.viewport ?? null;
   const normQuery = input.query ? normalizeText(input.query) : null;
   const onlyCode = input.code ?? false;
+  const theme = input.theme ?? null;
+  const like = input.like ?? null;
 
-  if (mode === "index" && (normKind || normViewport || normQuery || onlyCode)) {
+  if (mode === "index" && (normKind || normViewport || normQuery || onlyCode || theme || like)) {
     return {
       status: "invalid_input",
       mode,
@@ -168,7 +219,7 @@ export function browseCatalog(
       errors: [
         {
           field: "mode",
-          message: "mode 'index' cannot be combined with kind, viewport, query, or code filters; use mode 'elements' or omit mode.",
+          message: "mode 'index' cannot be combined with kind, viewport, query, code, theme or like filters; use mode 'elements' or omit mode.",
         },
       ],
       message: "Invalid filter combination for index mode.",
@@ -210,7 +261,9 @@ export function browseCatalog(
       decoded.kind !== normKind ||
       decoded.viewport !== normViewport ||
       decoded.query !== normQuery ||
-      decoded.code !== onlyCode
+      decoded.code !== onlyCode ||
+      decoded.theme !== theme ||
+      decoded.like !== like
     ) {
       return {
         status: "invalid_input",
@@ -234,6 +287,22 @@ export function browseCatalog(
   }
 
   const allAllowed = repository.listAllowedElements();
+  const target = like ? repository.getAllowedElementById(like) : undefined;
+  if (like && !target) {
+    return {
+      status: "invalid_input",
+      mode,
+      catalogVersion: repository.catalogVersion,
+      total: 0,
+      items: [],
+      records: [],
+      nextCursor: null,
+      imageStatus: "none",
+      errors: [{ field: "like", message: `unknown or unavailable id '${like}'` }],
+      message: "Unknown like id.",
+    };
+  }
+  const likeOrder = new Map((target?.similar ?? []).map((id, i) => [id, i]));
 
   interface RankedEntry {
     record: CatalogElementRecord;
@@ -254,7 +323,10 @@ export function browseCatalog(
     ordered = Array.from(grouped.entries())
       .map(([kind, bucket]) => {
         bucket.sort((a, b) =>
-          compareSortKeys([0, normalizeText(a.title), a.id], [0, normalizeText(b.title), b.id]),
+          compareSortKeys(
+            [orderValue(0, a), normalizeText(a.title), a.id],
+            [orderValue(0, b), normalizeText(b.title), b.id],
+          ),
         );
         const rep = bucket[0];
         if (!rep) {
@@ -273,20 +345,20 @@ export function browseCatalog(
       if (normKind && rec.kind !== normKind) continue;
       if (normViewport && rec.viewport !== normViewport) continue;
       if (onlyCode && !rec.code) continue;
+      if (theme && rec.design?.theme !== theme) continue;
+      const similarity = like ? likeOrder.get(rec.id) : 0;
+      if (similarity === undefined) continue;
 
-      if (normQuery) {
-        const rank = computeSearchRank(rec, normQuery);
-        if (rank === null) continue;
-        candidates.push({
-          record: rec,
-          sortKey: [rank, normalizeText(rec.title), rec.id],
-        });
-      } else {
-        candidates.push({
-          record: rec,
-          sortKey: [0, normalizeText(rec.title), rec.id],
-        });
-      }
+      const rank = normQuery ? computeSearchRank(rec, normQuery) : 0;
+      if (rank === null) continue;
+      candidates.push({
+        record: rec,
+        sortKey: [
+          like ? similarity * 100_000 + orderValue(rank, rec) : orderValue(rank, rec),
+          normalizeText(rec.title),
+          rec.id,
+        ],
+      });
     }
     candidates.sort((a, b) => compareSortKeys(a.sortKey, b.sortKey));
     ordered = candidates;
@@ -311,6 +383,8 @@ export function browseCatalog(
           viewport: normViewport,
           query: normQuery,
           code: onlyCode,
+          theme,
+          like,
           afterKey: lastEntry.sortKey,
         })
       : null;

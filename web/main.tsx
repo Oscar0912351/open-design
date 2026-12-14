@@ -278,6 +278,9 @@ type Sample = Pick<
   | "details"
   | "motionFrames"
   | "code"
+  | "quality"
+  | "design"
+  | "similar"
 > & {
   source: Pick<InspectedElementOk["source"], "title" | "origin" | "rights"> & {
     owner?: string;
@@ -572,6 +575,44 @@ function Inspection({
         </div>
       )}
       <p>{item.observation ?? item.alt}</p>
+      {item.design && (
+        <section className="design-notes" aria-label="Design notes">
+          <strong>Design notes</strong>
+          <p>{item.design.summary.replace(/ Palette: .*$/, "")}</p>
+          <ul className="palette">
+            {item.design.palette.map((color) => (
+              <li key={color}>
+                <span style={{ background: color }} aria-hidden="true" />
+                {color}
+              </li>
+            ))}
+          </ul>
+          {item.design.traits.length > 0 && (
+            <ul className="traits">
+              {item.design.traits.map((trait) => (
+                <li key={trait}>{trait.replace(/-/g, " ")}</li>
+              ))}
+            </ul>
+          )}
+          <small>Automatic: palette measured from the pixels, traits suggested by an image model.</small>
+        </section>
+      )}
+      {!!item.similar?.length && (
+        <div className="related-list">
+          <strong>More like this</strong>
+          {item.similar.map((similar) => (
+            <button
+              className="related"
+              key={similar.id}
+              onClick={() => {
+                open(similar.id);
+              }}
+            >
+              {similar.title} <ArrowRight />
+            </button>
+          ))}
+        </div>
+      )}
       {(item.source.rights === "licensed" || item.source.rights === "reference") && !item.archive && (
         <div className="tabs">
           <a className="btn" href={item.source.origin} target="_blank" rel="noreferrer">
@@ -607,6 +648,7 @@ function Inspection({
           "Reference ID": item.id,
           ...(item.revision ? { Revision: item.revision } : {}),
           Size: `${item.width} × ${item.height} · ${item.viewport}`,
+          ...(item.quality !== undefined ? { Rank: `${String(item.quality)} / 100` } : {}),
           Source: item.source.title,
           ...(item.source.owner ? { Owner: item.source.owner } : {}),
           Rights: item.source.rights,
@@ -654,8 +696,10 @@ function Library({ archive }: { archive: boolean }) {
     })
       .then(async (response) => {
         if (!response.ok) throw new Error("Catalog unavailable");
-        const samples = (await response.json()) as Sample[];
-        // Interleave categories without changing the agent's pagination order.
+        const samples = ((await response.json()) as Sample[]).sort(
+          (a, b) => (b.quality ?? 50) - (a.quality ?? 50),
+        );
+        // Interleave categories, best-ranked first within each.
         const seen = new Map<string, number>();
         const ranked = samples.map((item) => {
           const rank = seen.get(item.kind) ?? 0;
@@ -714,7 +758,7 @@ function Library({ archive }: { archive: boolean }) {
       (!device || x.viewport === device) &&
       (!savedOnly || saved.includes(x.id)) &&
       (!codeOnly || !!x.code) &&
-      [x.id, x.title, x.kind, x.alt, x.observation, x.source.title, ...x.tags]
+      [x.id, x.title, x.kind, x.alt, x.observation, x.source.title, x.design?.summary, ...(x.design?.traits ?? []), ...x.tags]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
@@ -1051,7 +1095,14 @@ function Snippet({
   );
 }
 
-const clients = ["Devin", "Cursor", "Claude Code", "VS Code", "Other"] as const;
+const clients = [
+  "Devin",
+  "Cursor",
+  "Claude Code",
+  "Codex / ChatGPT",
+  "VS Code",
+  "Other",
+] as const;
 const checkPrompt =
   "Use the Open Design MCP server. Call explore_elements to see the visual index, open one category, then call inspect_elements on one reference. Describe what you actually see in the images. If you only receive text, say so.";
 
@@ -1061,7 +1112,9 @@ function Connect() {
   const url = location.origin + "/mcp";
   const pasted = entered.trim().replace(/^Bearer\s+/i, "");
   const valid = /^od_[\w-]{43}$/.test(pasted);
-  const bearer = `Bearer ${valid ? pasted : "od_YOUR_KEY"}`;
+  const key = valid ? pasted : "od_YOUR_KEY";
+  const bearer = `Bearer ${key}`;
+  const toml = `[mcp_servers.open-design]\nurl = "${url}"\nbearer_token_env_var = "OPEN_DESIGN_KEY"`;
   const json = (root: string, type?: string) =>
     JSON.stringify(
       {
@@ -1189,6 +1242,45 @@ function Connect() {
             label="Terminal"
             text={`claude mcp add --transport http open-design ${url} --header "Authorization: ${bearer}"`}
           />
+        </>
+      )}
+      {client === "Codex / ChatGPT" && (
+        <>
+          <p>
+            Codex in the ChatGPT app, the Codex CLI and the IDE extension share
+            one file, <code>~/.codex/config.toml</code>. Add the server once and
+            all three read it.
+          </p>
+          <dl className="fields">
+            <dt>In the desktop app</dt>
+            <dd>
+              Open <b>Settings</b>, then <b>MCP servers</b>, then{" "}
+              <b>Add server</b>.
+            </dd>
+            <dt>Type</dt>
+            <dd>Streamable HTTP</dd>
+            <dt>URL</dt>
+            <dd>
+              <code>{url}</code>
+              <CopyButton text={url} label="Copy URL" icon />
+            </dd>
+            <dt>Bearer token env var</dt>
+            <dd>
+              <code>OPEN_DESIGN_KEY</code>
+            </dd>
+          </dl>
+          <p>Or add the entry to the file yourself:</p>
+          <Snippet label="config.toml" text={toml} code />
+          <p>From a terminal, put the key in the variable first:</p>
+          <Snippet
+            label="Terminal"
+            text={`export OPEN_DESIGN_KEY='${key}'\ncodex mcp add open-design --url ${url} --bearer-token-env-var OPEN_DESIGN_KEY`}
+          />
+          <p>
+            ChatGPT on the web does not read this file. Its plugins accept OAuth
+            or no sign-in only, so use Codex inside the ChatGPT app with the key
+            above.
+          </p>
         </>
       )}
       {client === "VS Code" && (

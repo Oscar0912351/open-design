@@ -104,6 +104,28 @@ is listed, and `view: "code"` when a code licence is listed. Use `slice` from 1 
 Follow `details[].id` or `page.id` with the same inspection tool. The blind
 test demo keeps its separate, unchanged 15-item manifest.
 
+## Ranking and design notes
+
+Every reference in `fixtures/pages.json` carries `quality` (1-100, a
+percentile within pages or within components), `design` and `similar`.
+Browsing returns the best-ranked first and the index shows each kind's best
+reference. `design.theme` and `design.palette` are measured from the pixels;
+`design.traits` (style, visuals, type, layout, industry) come from zero-shot
+CLIP ViT-L/14 classification and are hints, not curation. `quality` blends
+the curation level of the source, a CLIP aesthetic score within the family,
+sharpness, and whether motion, code or a full page is available, with a
+penalty for near-duplicates. `similar` lists the six closest references by
+image embedding from other pages or sources.
+
+Agents search by look with `query` (synonyms such as "elegant" → luxury,
+partial matches ranked lower), filter with `theme: "dark" | "light" | "mixed"`
+and open visually similar work with `like: "<id>"`.
+
+The enrichment runs locally after a catalog build and is not part of the
+server: `node embed.mjs` (image embeddings and pixel metrics, cached in
+`.local/enrich/cache/`, uses DirectML) and then `node score.mjs`, both in
+`.local/enrich/`. `overrides.json` there pins a reference's quality by hand.
+
 For the private, local review set only, run `npm run archive` and open
 `http://127.0.0.1:18975/#archive`. Requires `.local/archive-review/candidates.json`
 and its images on this machine. Never proxy this preview. No archive images

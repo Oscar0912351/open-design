@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p web",
     "lint": "eslint src scripts tests web",
     "test": "vitest run",
+    "bench:relevance": "tsx scripts/bench-relevance.ts",
     "bench:curation": "tsx scripts/bench-curation.ts",
     "build": "tsc -p tsconfig.json && vite build web --outDir ../dist/web",
     "start": "npm run build && node dist/scripts/start.js",

@@ -14,7 +14,7 @@ export function inSelection(record: SearchRecord, selection: Selection = "librar
 
 export function orderValue(rank: number, record: SearchRecord): number {
   const tier = record.selection === "featured" ? 0 : !record.selection ? 1 : 2;
-  return rank * 1000 + tier * 100 + (100 - (record.quality ?? 50));
+  return Math.round(rank * 1000) + tier * 100 + (100 - (record.quality ?? 50));
 }
 
 const STOPWORDS = new Set([
@@ -76,7 +76,7 @@ export function requiredTerms(terms: string[]): string[] {
   const patterns = patternTerms(terms);
   const payment = terms.some((word) => singular(word) === "payment");
   return terms.filter((word) =>
-    ["animated", "animation", "currency", "account", "wallet", "revenue", "canvas", "event", "month", "drag", "music", "selection", "balance", "skincare", "restaurant"].includes(singular(word)) ||
+    ["responsive", "animated", "animation", "currency", "account", "wallet", "revenue", "canvas", "event", "month", "drag", "music", "selection", "balance", "skincare", "restaurant"].includes(singular(word)) ||
     patterns.includes(word) ||
     (payment && ["link", "method"].includes(singular(word))) ||
     (patterns.length > 0 && ["minimal", "minimalist", "clean", "simple"].includes(word)) ||

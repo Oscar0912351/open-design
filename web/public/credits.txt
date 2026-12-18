@@ -7,7 +7,7 @@ Components listed with a licence are open source: their code is included or link
 licence, with the licence notice kept. Everything else is a visual reference only.
 To have a reference corrected or removed, contact the Open Design operator.
 
-Catalog curated-v7 · 3826 catalog entries including retained originals under review
+Catalog curated-v8 · 3826 catalog entries including retained originals under review
 
 == Land-book (39) ==
 lp-tryminmin-com | Minmin / Landing page | Minmin | https://www.tryminmin.com/ | found at https://land-book.com/gallery/landings

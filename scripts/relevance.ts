@@ -26,7 +26,7 @@ export function evaluate(repo: CatalogRepository, cases = tasks) {
     return {
       query, candidates: matches.size, invalid: [search.status, suggestions.status].includes("invalid_input"),
       search: assess(search.records),
-      directions: assess(suggestions.records.map(row => row[0]!)),
+      directions: assess(suggestions.records.flatMap(row => row.slice(0, 1))),
     };
   });
 }

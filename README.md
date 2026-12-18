@@ -125,6 +125,10 @@ test demo keeps its separate, unchanged 15-item manifest.
 The library and MCP use the same search and editorial choices. See the
 [curation plan](docs/CURATION.md). Open `/#library?view=featured` for the
 editor's picks or `/#library?q=invoice%20table` for a specific query.
+Run `npm run --silent bench:relevance` to check 100 bilingual tasks against
+the titles, tags, traits and device metadata of the top three results in both
+search paths. The report lists gaps under `summary.uncovered`. This measures
+metadata coverage. Blind visual evaluation is a separate step.
 Run `npm run --silent bench:curation` for a JSON report covering the 20 briefs
 and 20 searches shared with the regression tests. Both `explore_elements` and `suggest_directions` take a
 `selection` filter. The default `library` includes regular and featured work.

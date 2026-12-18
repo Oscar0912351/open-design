@@ -1,5 +1,22 @@
 # Open Design · plan for kuratering og agentsøgning
 
+## Søgekvalitet i curated-v8
+
+Kør `npm run --silent bench:relevance` for alle 100 opgaver. Rapporten viser første træffer, de tre første resultater, tomme svar, gentagne kilder og opgaver uden kandidater. For designforslag tæller den første reference fra hver retning. Kriterierne i `scripts/relevance-cases.ts` læser katalogets metadata uafhængigt af søgealgoritmen. De kan både overse gode billeder og godkende upræcise match.
+
+| Første resultat opfylder kriterierne | Bibliotek | Agentforslag |
+| --- | ---: | ---: |
+| Før ændringer på alle 100 | 38 | 25 |
+| Første 80 efter justering | 66 | 66 |
+| De sidste 20 før justering | 10 | 7 |
+| De sidste 20 ved første validering | 11 | 11 |
+| Alle 100 efter yderligere søgejusteringer | 84 | 84 |
+| Alle 100 efter visuel kontrol og rettelser i ni referencer | 93 | 93 |
+
+Hele sættet er nu brugt under udvikling. Brug nye opgaver til næste blinde måling. CI kører via `npm test` og kræver mindst 93 første træffere, mindst 80 % relevante blandt de returnerede topresultater og ingen gentagne kilder i målingen.
+
+Prioritér mobilindstillinger, kreditkort på mobil og udgiftsfordeling som cirkeldiagram i næste indsamling. Undersøg også restaurantmenuer, monokrome bureauer, retroporteføljer og økologisk hudpleje. Alle syv mangler match i metadata. Gennemgå først eksisterende billeder, før der indsamles mere.
+
 ## 1. Ryd op uden datatab
 
 Bevar stabile ID'er, originale filer, licenser og kildehenvisninger. Prioritér redaktionelle valg ved lige relevans. Hold eksperimenter og alternative optagelser tilgængelige ved aktivt tilvalg. Fjern fejloptagelser og uafklarede sider fra alle opslag, inklusive kontekst og lighed. Giv et brugbart udsnit eget liv, hvis dets helside udgår.

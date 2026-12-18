@@ -1,6 +1,6 @@
 {
- "catalogVersion": "curated-v7",
- "generatedAt": "2026-12-18T22:44:04.532Z",
+ "catalogVersion": "curated-v8",
+ "generatedAt": "2026-12-18T22:55:32.219Z",
  "items": [
   {
    "id": "lp-tryminmin-com",
@@ -1441,7 +1441,7 @@
   },
   {
    "id": "in-rollback-timeline",
-   "revision": 3,
+   "revision": 4,
    "kind": "timeline",
    "title": "Rollback timeline",
    "viewport": "mobile",
@@ -1455,7 +1455,10 @@
     "sasha",
     "@builtbysasha",
     "inspora",
-    "motion"
+    "motion",
+    "events",
+    "activity",
+    "deployment"
    ],
    "usage": "inspiration",
    "source": {
@@ -1490,7 +1493,8 @@
     "lp-glideapps-com",
     "be-notification-stack",
     "lp-capacities-io"
-   ]
+   ],
+   "observation": "A thin line ties the incident markers to the activity list. The red marker locates the failed step while the green one identifies recovery."
   },
   {
    "id": "mu-animated-beam",
@@ -39990,7 +39994,7 @@
   },
   {
    "id": "lp-trustly-com-hero",
-   "revision": 1,
+   "revision": 2,
    "kind": "hero",
    "title": "Smarter Payments with Trustly / Hero",
    "viewport": "desktop",
@@ -40001,7 +40005,9 @@
     "hero",
     "landing-page",
     "smarter payments with trustly",
-    "saaspo"
+    "saaspo",
+    "minimal",
+    "payments"
    ],
    "usage": "inspiration",
    "source": {
@@ -40044,7 +40050,8 @@
     "lp-basistheory-com",
     "lp-runey-app",
     "ok-hero-36"
-   ]
+   ],
+   "observation": "A centered two-line headline leads to one dark action on white. The first large image starts below the action."
   },
   {
    "id": "site-mintlify-hero",
@@ -55214,7 +55221,7 @@
   },
   {
    "id": "cu-halo-dropzone",
-   "revision": 1,
+   "revision": 2,
    "kind": "input",
    "title": "Halo Dropzone",
    "viewport": "desktop",
@@ -55229,7 +55236,11 @@
     "motion",
     "code",
     "open source",
-    "mit"
+    "mit",
+    "drag-and-drop",
+    "file",
+    "upload",
+    "dropzone"
    ],
    "usage": "reusable",
    "source": {
@@ -55281,7 +55292,8 @@
     "cd-image-trail-effect",
     "bf-rsstats-prompt-input",
     "bf-koppkev-liquid-menus"
-   ]
+   ],
+   "observation": "The dashed border marks the drop target while the inline browse action offers a second way to pick files."
   },
   {
    "id": "hx-velto",
@@ -95892,7 +95904,7 @@
   },
   {
    "id": "bf-sucodeee-highlight-search",
-   "revision": 2,
+   "revision": 3,
    "kind": "input",
    "title": "Highlight search",
    "viewport": "desktop",
@@ -95907,7 +95919,9 @@
     "motion",
     "search-results",
     "dropdown",
-    "minimal"
+    "minimal",
+    "suggestions",
+    "autocomplete"
    ],
    "usage": "inspiration",
    "source": {
@@ -132686,10 +132700,10 @@
   },
   {
    "id": "in-travel-app",
-   "revision": 1,
-   "kind": "microinteraction",
+   "revision": 2,
+   "kind": "interface",
    "title": "Travel app",
-   "viewport": "desktop",
+   "viewport": "mobile",
    "width": 1080,
    "height": 1350,
    "alt": "Travel app. Design by Farzad Godarz, found via Inspora.",
@@ -132698,7 +132712,11 @@
     "farzad godarz",
     "@farzadgodarz",
     "inspora",
-    "motion"
+    "motion",
+    "travel",
+    "itinerary",
+    "map",
+    "destination"
    ],
    "usage": "inspiration",
    "source": {
@@ -132735,7 +132753,8 @@
     "in-swiftui-edge-glow",
     "bf-abtste11a-trip-cards",
     "dd-sleep-tracker-alarm-clock-with-game-wake-up"
-   ]
+   ],
+   "observation": "Selecting a stop moves the route marker and replaces the photo and place name together, keeping the itinerary and map in sync."
   },
   {
    "id": "bf-davidhaz-logo-loader",
@@ -164176,7 +164195,7 @@
   },
   {
    "id": "af-block-pricing-plans",
-   "revision": 2,
+   "revision": 3,
    "kind": "pricing",
    "title": "Pricing Plans",
    "viewport": "desktop",
@@ -164191,7 +164210,10 @@
     "affectui",
     "motion",
     "pricing table",
-    "comparison"
+    "comparison",
+    "saas",
+    "teams",
+    "subscription"
    ],
    "usage": "inspiration",
    "source": {
@@ -165938,7 +165960,7 @@
   },
   {
    "id": "in-1-30",
-   "revision": 2,
+   "revision": 3,
    "kind": "calendar",
    "title": "Date Range Picker",
    "viewport": "desktop",
@@ -165955,7 +165977,9 @@
     "date-range-picker",
     "date-picker",
     "travel",
-    "minimal"
+    "minimal",
+    "month",
+    "range"
    ],
    "usage": "inspiration",
    "source": {
@@ -178763,7 +178787,7 @@
   },
   {
    "id": "in-1-35",
-   "revision": 1,
+   "revision": 2,
    "kind": "card",
    "title": "Print Receipt",
    "viewport": "desktop",
@@ -178775,7 +178799,10 @@
     "motion",
     "jeet",
     "@jeetnirnejak",
-    "inspora"
+    "inspora",
+    "order-confirmation",
+    "receipt",
+    "print"
    ],
    "usage": "inspiration",
    "source": {
@@ -178809,7 +178836,8 @@
     "in-ai-receipt-animation",
     "in-payment-links",
     "in-4-7"
-   ]
+   ],
+   "observation": "The order-ready state changes into a printed receipt inside the same card. The total and QR code appear last."
   },
   {
    "id": "lp-sydopia-com-hero",
@@ -200496,7 +200524,7 @@
   },
   {
    "id": "lp-adamlippes-com",
-   "revision": 1,
+   "revision": 2,
    "kind": "website",
    "title": "Adam Lippes / Landing page",
    "viewport": "desktop",
@@ -200508,7 +200536,9 @@
     "landing-page",
     "full-page",
     "adam lippes",
-    "dedly sites"
+    "dedly sites",
+    "fashion",
+    "clothing"
    ],
    "usage": "inspiration",
    "source": {
@@ -200548,7 +200578,8 @@
     "lp-artandcommerce-com",
     "lp-nike-in",
     "lp-hellocomradestudio-com"
-   ]
+   ],
+   "observation": "A narrow centered wordmark leaves most of the opening screen to the campaign image. The product grid starts immediately below."
   },
   {
    "id": "dd-toggle-chips-that-swap-words-in-a-bio",

@@ -240,7 +240,7 @@ export function registerDemoWeb(
   root: string,
 ) {
   if (
-    !["fixtures-v1-a", "fixtures-v1-b", "curated-v2", "curated-v3", "curated-v4", "curated-v5", "curated-v6", "curated-v7"].includes(
+    !["fixtures-v1-a", "fixtures-v1-b", "curated-v2", "curated-v3", "curated-v4", "curated-v5", "curated-v6", "curated-v7", "curated-v8"].includes(
       repository.catalogVersion,
     )
   ) {

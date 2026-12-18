@@ -29,7 +29,7 @@ export function designWorkflowPrompt(brief: string): string {
     "",
     "Use the Open Design MCP tools before writing UI code:",
     "1. Call suggest_directions with the brief (add kind or theme if the brief implies them).",
-    "2. Check briefMatched and missing terms. Skip weak matches. Choose a direction only if the images support the brief.",
+    "2. Check briefMatched and missing terms. If empty, consider relatedSearch.input only when a different category helps. Skip weak matches. Choose a direction only if the images support the brief.",
     '3. Call explore_elements({ like: "<seed id>" }) or a focused query to find 2-3 more references in that direction, including the kinds you need (hero, navigation, pricing, footer, card).',
     '4. Call inspect_elements on the best 1-3 references. For websites inspect the overview first, then request relevant slices only; use view "motion" where frames exist.',
     "5. Write a short design spec: layout grid, type scale and pairing, palette with hex values and ratios, imagery, motion, and which reference each decision comes from.",
@@ -42,7 +42,12 @@ function formatDirectionsText(result: DirectionsResult): string {
     const details = (result.errors ?? []).map((e) => `${e.field}: ${e.message}`).join("; ");
     return `Invalid suggest_directions input (${details}).`;
   }
-  if (result.status === "empty") return result.message ?? "No directions available.";
+  if (result.status === "empty") {
+    const search = result.relatedSearch;
+    return (result.message ?? "No directions available.") + (search
+      ? ` To explore ${search.total} result(s) in that category, call explore_elements(${JSON.stringify(search.input)}).`
+      : "");
+  }
   const lines = [
     `Open Design directions for "${result.brief}" (kind ${result.kind}, catalog ${result.catalogVersion}). Brief terms: ${result.terms.join(", ") || "none"}.`,
     "Each row shows a seed and, when available, a compatible visual neighbour. Matches describe the seed only.",

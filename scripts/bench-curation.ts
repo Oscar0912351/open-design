@@ -13,6 +13,7 @@ const directions = briefs.map((input) => {
     kind: result.kind,
     status: result.status,
     strong: result.briefMatched,
+    relatedSearch: result.relatedSearch,
     groups: result.directions.map((direction) => ({
       ids: direction.references.map((item) => item.id),
       missing: direction.missing,
@@ -35,6 +36,7 @@ const summary = {
   briefs: directions.length,
   strong: directions.filter((result) => result.strong).length,
   emptyBriefs: directions.filter((result) => result.status === "empty").map((result) => result.brief),
+  alternateQueries: directions.filter((result) => result.relatedSearch).length,
   neighbours: directions.reduce((sum, result) => sum + result.neighbours, 0),
   themedNeighbours: directions.reduce((sum, result) => sum + (result.theme ? result.neighbours : 0), 0),
   wrongKind: directions.reduce((sum, result) => sum + result.wrongKind, 0),

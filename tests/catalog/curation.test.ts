@@ -124,6 +124,83 @@ it("keeps curated and alternate browsing separate across pagination and direct i
   expect(hero.items[0]?.status).toBe("context_unavailable");
 });
 
+it("keeps payment flows, workspaces and generic financial references distinct", () => {
+  for (const [english, danish, id] of [
+    ["payment form", "betalingsformular", "site-stripe-checkout"],
+    ["payment link", "betalingslink", "in-payment-links"],
+    ["payment methods", "betalingsmetoder", "site-stripe-checkout"],
+    ["order summary", "ordreoversigt", "dd-checkout-with-a-spinning-gold-coin"],
+    ["money transfer", "pengeoverførsel", "bf-gabriell-lab-money-transfer"],
+    ["support inbox", "supportindbakke", "lp-ferndesk-com-inbox"],
+    ["workspace", "arbejdsområde", "site-linear-issue"],
+    ["verification code", "engangskode", "in-9-7"],
+  ] as const) {
+    const hits = browseCatalog(repo, { query: english });
+    expect(hits.items[0]?.id, english).toBe(id);
+    expect(browseCatalog(repo, { query: danish }).items, danish).toEqual(hits.items);
+  }
+  expect(browseCatalog(repo, { query: "payment form" }).items.map((item) => item.id))
+    .toEqual(["site-stripe-checkout", "lp-wise-com-transfer"]);
+  for (const [brief, kind] of [
+    ["support inbox", "inbox"], ["issue detail", "workspace"], ["project management", "workspace"],
+    ["sales pipeline", "kanban"], ["betalingsformular", "form"], ["betalingslink", "dialog"],
+  ]) {
+    expect(suggestDirections(repo, { brief }), brief).toMatchObject({ kind, status: "ok", briefMatched: true });
+  }
+  expect(browseCatalog(repo, { query: "transactions table" }).status).toBe("empty");
+  expect(repo.getAllowedElementById("lp-useorigin-com-hero")).toBeUndefined();
+  expect(repo.getAllowedElementById("lp-spade-com-hero")?.contextPath).toBeUndefined();
+  expect(repo.getAllowedElementById("lp-spade-com")).toBeUndefined();
+});
+
+it("suggests a separate, runnable query without relaxing exclusions or returning wrong-kind images", () => {
+  const request = { brief: "ecommerce checkout without motion", kind: "website", theme: "light", selection: "featured" };
+  const result = suggestDirections(repo, request);
+  expect(result).toMatchObject({
+    status: "empty", kind: "website", records: [], directions: [], briefMatched: false,
+    relatedSearch: {
+      input: { query: "ecommerce checkout -motion", kind: "form", theme: "light", selection: "featured" },
+      total: 1,
+    },
+  });
+  const related = browseCatalog(repo, result.relatedSearch?.input);
+  expect(related.total).toBe(result.relatedSearch?.total);
+  expect(related.items[0]?.id).toBe("site-stripe-checkout");
+  for (const change of [{ viewport: "mobile" }, { theme: "dark" }, { selection: "alternate" },
+    { brief: "checkout without payment" }]) {
+    expect(suggestDirections(repo, { ...request, ...change }).relatedSearch).toBeUndefined();
+  }
+});
+
+it("matches specific tasks in both search paths and declines unrelated substitutes", () => {
+  for (const brief of ["nulstil adgangskode", "permission denied", "restaurant booking", "mobile order tracking"]) {
+    expect(browseCatalog(repo, { query: brief }).status, brief).toBe("empty");
+    expect(suggestDirections(repo, { brief }).records, brief).toEqual([]);
+  }
+  for (const [brief, id] of [
+    ["file upload progress", "be-file-upload"],
+    ["invite team members", "dd-team-invite-sheet-that-slides-out-like-an-island"],
+    ["skift abonnement", "af-screen-settings-subscription"],
+    ["billing settings", "af-screen-settings-subscription"],
+    ["flight booking", "in-flight-booking"],
+  ] as const) {
+    expect(browseCatalog(repo, { query: brief }).items[0]?.id, brief).toBe(id);
+    expect(suggestDirections(repo, { brief }).records[0]?.[0]?.id, brief).toBe(id);
+  }
+  expect(suggestDirections(repo, { brief: "dark mode toggle" })).toMatchObject({
+    kind: "toggle", briefMatched: true,
+  });
+  expect(suggestDirections(repo, { brief: "responsive saas pricing comparison" })).toMatchObject({
+    kind: "pricing", briefMatched: false,
+  });
+});
+
+it("keeps both closing layouts visible and experimental examples opt-in", () => {
+  const page = browseCatalog(repo, { kind: "cta" });
+  expect(page.records.map(item => item.id).sort()).toEqual(["site-linear-cta", "site-stripe-cta"]);
+  expect(browseCatalog(repo, { kind: "cta", selection: "experimental" }).total).toBeGreaterThan(0);
+});
+
 it("keeps every new crop within its approved page and preserves credit", async () => {
   const crops = repo.listAllowedElements().filter((item) => item.cropPath.startsWith("library/details/"));
   expect(crops.length).toBeGreaterThan(0);

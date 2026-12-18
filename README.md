@@ -137,7 +137,12 @@ rank. Additional crops of the same source follow other results. Danish and
 English keywords and exclusions such as `uden gradienter` and `without motion`
 are supported. Directions respect kind, theme, viewport and selection for every
 image. A seed can stand alone. Check `briefMatched` and each seed's `missing`
-terms before picking a direction. A fallback is only a general visual example.
+terms before picking a direction. Briefs with no matching subject terms return an empty result.
+When no result fits the requested kind, the response may include a verified
+`relatedSearch.input` for `explore_elements`. Use it only when a different
+category helps. A payment form can illustrate one step of a checkout but
+cannot establish the composition of a whole site. Try `payment form`,
+`support inbox`, `sales pipeline` or `issue detail` for specific tasks.
 
 Editorial observations describe what to study. Optional `quality` is the
 automated percentile within pages or components. It combines source, CLIP

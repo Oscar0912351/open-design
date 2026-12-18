@@ -243,6 +243,8 @@ export interface DirectionsResult {
   /** True when every seed covers at least half the meaningful terms beyond the requested kind. */
   briefMatched: boolean;
   directions: DesignDirection[];
+  /** A verified search in a different category when the requested kind has no matching pattern. */
+  relatedSearch?: { input: ExploreInput; total: number };
   /** Records parallel to directions[].references, for rendering only. */
   records: CatalogElementRecord[][];
   errors?: FieldError[];

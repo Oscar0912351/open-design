@@ -1,5 +1,5 @@
-import { inSelection, matchedTerms, orderValue, parseSearch, patternTerms, requiredTerms } from "./search.js";
-import { toSummary } from "./browse.js";
+import { inSelection, matchedTerms, orderValue, parseSearch, patternTerms, primaryHits, requiredTerms } from "./search.js";
+import { browseCatalog, toSummary } from "./browse.js";
 import {
   directionsInputSchema,
   type CatalogElementRecord,
@@ -68,7 +68,9 @@ export function suggestDirections(repository: CatalogRepository, rawInput: unkno
   const patterns = patternTerms(terms);
   const all = repository.listAllowedElements();
   const explicitSite = parseSearch(brief).terms.some((term) => ["website", "homepage", "site", "landing"].includes(term));
-  const infer = !parsed.data.kind && !explicitSite && (patterns.length > 0 || viewport === "mobile");
+  const component = terms.some(term => ["card", "input", "loader", "notification", "button", "video", "slider", "dialog",
+    "support", "account", "accounts", "balance", "analytics", "crm", "file", "drag", "progress"].includes(term));
+  const infer = !parsed.data.kind && !explicitSite && (patterns.length > 0 || component || viewport === "mobile");
   const kindHint = parsed.data.kind ?? (infer ? undefined : "website");
   if (kindHint && !all.some((record) => record.kind === kindHint)) {
     return {
@@ -85,8 +87,9 @@ export function suggestDirections(repository: CatalogRepository, rawInput: unkno
   // dropdown or a table, and mobile banking examples may be full interfaces.
   const intent = terms.filter((term) => term !== brightness && term !== viewport);
   const required = requiredTerms(intent);
-  const preferred = patterns.find((term) => all.some((item) => item.kind === term)) ?? "interface";
+  const preferred = [...patterns, ...terms].find((term) => all.some((item) => item.kind === term)) ?? "interface";
   const candidates = all.filter((record) =>
+    (!infer || record.kind !== "website") &&
     inSelection(record, parsed.data.selection) && (!kindHint || record.kind === kindHint) &&
     (!brightness || record.design?.theme === brightness) && (!viewport || record.viewport === viewport) &&
     !matchedTerms(record, excluded).length,
@@ -94,9 +97,9 @@ export function suggestDirections(repository: CatalogRepository, rawInput: unkno
     const hits = matchedTerms(record, terms);
     const coverage = intent.filter((term) => hits.includes(term)).length;
     const gaps = required.filter((word) => !hits.includes(word)).length;
-    return { record, hits, coverage, gaps };
+    return { record, hits, coverage, gaps, primary: primaryHits(record, hits) };
   }).filter(({ hits }) => patterns.every((term) => hits.includes(term)))
-    .sort((a, b) => a.gaps - b.gaps || b.coverage - a.coverage ||
+    .sort((a, b) => a.gaps - b.gaps || b.coverage - a.coverage || b.primary - a.primary ||
       Number(b.record.kind === preferred) - Number(a.record.kind === preferred) ||
       orderValue(0, a.record) - orderValue(0, b.record) ||
       a.record.id.localeCompare(b.record.id, "en"));
@@ -114,21 +117,23 @@ export function suggestDirections(repository: CatalogRepository, rawInput: unkno
   const partial = scored.filter((entry) => entry.gaps === scored[0]?.gaps &&
     entry.coverage > 0 && (!required.length || entry.gaps < required.length));
   const briefMatched = strong.length > 0;
-  const compatible = briefMatched ? strong : partial.length ? partial : required.length ? [] : scored;
+  const compatible = briefMatched ? strong : intent.length ? partial : scored;
   const pool = compatible.slice(0, POOL_SIZE);
   const allowed = new Map(compatible.map(({ record }) => [record.id, record]));
 
   const picked: typeof scored = [];
   const sources = new Set<string>();
-  for (const strict of [true, false]) {
+  // Prefer distinct styles, then allow the same style from a different
+  // visual cluster. Only use close neighbours when choices are scarce.
+  for (const pass of ["style", "cluster", "remaining"]) {
     for (const entry of pool) {
       if (picked.length === DIRECTION_COUNT) break;
       const { record } = entry;
       if (sources.has(record.source.id)) continue;
       const style = styleOf(record);
-      if (strict && picked.some(({ record: other }) =>
+      if (pass !== "remaining" && picked.some(({ record: other }) =>
         other.similar?.includes(record.id) || record.similar?.includes(other.id) ||
-        (style && styleOf(other) === style && other.design?.theme === record.design?.theme),
+        (pass === "style" && style && styleOf(other) === style && other.design?.theme === record.design?.theme),
       )) continue;
       sources.add(record.source.id);
       picked.push(entry);
@@ -151,13 +156,29 @@ export function suggestDirections(repository: CatalogRepository, rawInput: unkno
   });
 
   if (picked.length === 0) {
+    // Offer a separate tool call, never put another kind on the requested sheet.
+    // Keep every pattern, exclusion and explicit filter except the category.
+    const input = {
+      query: [...intent, ...excluded.map((word) => `-${word}`)].join(" "),
+      theme: brightness, viewport, selection: parsed.data.selection,
+    };
+    const related = kindHint && patterns.length ? browseCatalog(repository, input) : undefined;
+    const relatedKind = related?.records[0]?.kind;
+    const alternative = relatedKind && relatedKind !== kind
+      ? browseCatalog(repository, { ...input, kind: relatedKind })
+      : undefined;
+    const relatedSearch = alternative?.status === "ok"
+      ? { input: { ...input, kind: relatedKind }, total: alternative.total }
+      : undefined;
     return {
       ...base,
       status: "empty",
       brief,
       kind,
       terms,
-      message: `No ${kind} references match the requested pattern and filters. Try explore_elements with fewer constraints.`,
+      ...(relatedSearch ? { relatedSearch } : {}),
+      message: `No ${kind} references match the requested pattern and filters.` +
+        (relatedSearch ? " A different category is available." : " Try explore_elements with fewer constraints."),
     };
   }
 

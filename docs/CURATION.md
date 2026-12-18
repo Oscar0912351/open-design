@@ -16,6 +16,58 @@ Prioritér tabeller, transaktioner, analyse, formularer og mobil. Start med præ
 
 Kør de samme 20 briefs og 20 søgninger ved ændringer. Kontrollér alle viste naboer, også dem uden for billedarket. Følg op på tomme resultater som huller i samlingen. Kontrollér web på mobil og desktop og kør typecheck, lint, test og build. Den afsluttende prøve med en ekstern billedagent følger [protokollen](../tests/vision/protocol.md).
 
+## Fjerde runde i curated-v7
+
+Alle 3.717 opslag i det tidligere standardudvalg blev screenet i miniature. For lange sider dækkede billederne kun toppen. 30 kandidater blev sammenlignet i større format, 15 udvalgte sekvenser blev læst som billedark, og enkelte helsider og komponenter blev undersøgt nærmere. Gennemgangen dokumenterer hverken afspilningskvalitet eller alle sektioner på alle sider.
+
+Prioritér et læsbart hierarki, en konkret interaktion eller en komposition, der kan overføres til andre opgaver. Flyt gentagne skabeloner, løsrevne effekter, dekorative 3D-studier og svært aflæselige demonstrationer til Experimental. Hold fejloptagelser helt ude. Tjek tilknyttede detaljer før ændring af en helside.
+
+| Udvalg | Før | Nu |
+|---|---:|---:|
+| Standard | 3.717 | 2.674 |
+| Heraf fremhævede | 132 | 167 |
+| Hero i standard | 609 | 382 |
+| 3D i standard | 204 | 47 |
+| Teksteffekter i standard | 163 | 50 |
+| Eksperimenter | 58 | 1.099 |
+| Alternativer | 7 | 7 |
+| Udelukket fra opslag | 42 | 46 |
+
+1.041 opslag skiftede til aktivt tilvalg. Af de 744 licenserede kodeeksempler ligger 450 i standardudvalget og 294 i Experimental. Mistral og ALIGNE havde gentagne cookiebannere. Både helsider og topudsnit afventer genoptagelse. Ingen originaler er slettet.
+
+33 eksisterende opslag fik konkrete observationer, blandt andet om læsbarhed i taltabeller, mødetider på tværs af tidszoner og fordeling af en regning. To [nye afslutninger fra Linear og Stripe](http://127.0.0.1:18975/#library?q=call%20to%20action) viser henholdsvis to centrerede handlinger og en bred salgsinvitation ved siden af to korte hjælpetekster.
+
+20 faste søgninger gav resultater. De 20 briefs gav 17 stærke match efter katalogets regler, ét delvist og to tomme. Ingen forkerte typer blandt 16 naboer eller forkerte temaer blandt syv med eksplicit tema. De ti ekstra stikprøver er nu dækket af tests. Fire har ingen dækkende reference og giver tomt svar. Det gælder nulstilling af adgangskode, afvist adgang, restaurantreservation og mobil ordresporing. Udvid med uafhængige briefs, før resultaterne bruges til at vurdere generel præcision. Den eksterne billedtest udestår.
+
+## Tredje runde i curated-v6
+
+[Se udvalget](http://127.0.0.1:18975/#library?view=featured). Af 3.824 registrerede opslag ligger 3.717 i standardvisningen, heraf 132 fremhævede. 58 eksperimenter og syv alternative optagelser kræver tilvalg. 39 optagelser venter på at blive taget om, og tre venter på kontrol. De 42 er lukket for opslag og kontekst.
+
+Gennemgangen omfattede 36 helsider i miniature, 271 forhåndsvisninger af især inputfelter og agentværktøjer samt et særskilt udvalg af finansopslag. Grupperne overlapper. Kun udvalgte sektioner og billedsekvenser er gennemgået i detaljer. Af de 139 rettede opslag har 49 skiftet kategori og 18 skiftet enhed. 16 yderligere optagelser er taget ud til genoptagelse. Det gælder blandt andet Origins gentagne cookiebanner, Dialogs gentagne menu og ToDowls forskudte opgavetavle. Ti brugbare udsnit fra berørte sider kan stå alene. Originalerne er bevaret.
+
+### Ti nye udsnit fra kilder godkendt til inspiration
+
+| Opgave | Hvad agenten kan studere |
+|---|---|
+| [Betaling](http://127.0.0.1:18975/#library?q=betalingsformular) | Stripes valg mellem betalingsmetoder og Wises beløbsfelter med kurs og gebyr |
+| [Konti](http://127.0.0.1:18975/#library?q=accounts) | Stripes valutakolonner og Mercurys saldi |
+| [Rettigheder](http://127.0.0.1:18975/#library?q=rettigheder) og [udbetalinger](http://127.0.0.1:18975/#library?q=payouts) | Slashs rolletabel og Modern Treasurys sammenstilling af indbetalinger og udbetalinger |
+| [Arbejdsflader](http://127.0.0.1:18975/#library?q=arbejdsomr%C3%A5de) | Linears sagsvisning med agentpanel og Milanotes frie projekttavle |
+| [Indbakke](http://127.0.0.1:18975/#library?q=supportindbakke) og [salgsproces](http://127.0.0.1:18975/#library?q=salgsproces) | Ferndesks samtale med kundedata ved siden af og Attios salgsfaser |
+
+En søgning på ”payment form” gik fra 11 resultater med blandt andet loginfelter til to relevante betalingsformularer. ”Project management” gik fra 73 resultater til to projektskærme. Et tomt MCP-svar kan nu indeholde et separat, afprøvet kald til `explore_elements` i `relatedSearch.input`. Kategorien skifter, mens tema, enhed, udvalg og fravalg følger med.
+
+De faste 20 briefs gav fortsat 17 stærke match efter katalogets regler, ét delvist match og to tomme svar. En lys checkout-helside får nu et forslag om at udforske en betalingsformular. Et mobilt rejsedashboard med kalender mangler fortsat. Det delvise finansdashboard mangler transaktioner. Alle 20 søgninger gav resultater. Ingen af de 17 naboer havde forkert kategori, og alle otte med eksplicit tema matchede. Det er en kontrol af kataloget og MCP. Den eksterne billedprøve udestår.
+
+### Fire nye kandidater i det lokale arkiv
+
+Se [arkivet](http://127.0.0.1:18975/#archive) med 55 udsnit og 41 kildebilleder. Disse fire afventer tilladelse til modeldeling.
+
+- [Midday · Transactions](https://midday.ai/transactions/) — sammenhold rækkevalg, månedsfilter, kategorifarver og status.
+- [Midday · Invoicing](https://midday.ai/invoicing/) — sammenlign ubetalte og forfaldne beløb med den åbne faktura.
+- [Midday · Inbox](https://midday.ai/inbox/) — følg valget fra bilagslisten til dokumentet ved siden af.
+- [Stripe · Checkout-demo](https://checkout.stripe.dev/) — studér valuta, rabat og total til venstre for levering og kortbetaling.
+
 ## Anden runde i curated-v5
 
 [Se de 105 udvalgte referencer lokalt](http://127.0.0.1:18975/#library?view=featured). Standardvisningen har 3.742 opslag. 40 eksperimenter og seks alternativer kræver aktivt tilvalg. 23 genoptagelser og tre uafklarede opslag er holdt ude af både bibliotek og MCP.

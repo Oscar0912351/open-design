@@ -97,13 +97,16 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
       expect((await inspect("site-linear-hero")).structuredContent).toMatchObject({
         items: [{ page: { id: "site-linear" }, source: { owner: "Linear", rights: "reference" } }],
       });
+      expect((await inspect("site-clerk-hero")).structuredContent).toMatchObject({
+        items: [{ selection: "experimental", page: { id: "site-clerk" } }],
+      });
       const result = await inspect("site-clerk", 8);
       expect(result.structuredContent).toMatchObject({
         items: [{
           sliceCount: 8,
           slice: 8,
           details: [
-            { id: "site-clerk-hero" },
+            // The experimental hero remains available by explicit ID only in this flow.
             { id: "site-clerk-authentication" },
             { id: "site-clerk-billing" },
             { id: "site-clerk-sdk" },
@@ -125,7 +128,7 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
       for (let i = 0; i < pixels.length; i += 1) totalDifference += Math.abs((pixels[i] ?? 0) - (expected[i] ?? 0));
       expect(totalDifference / pixels.length).toBeLessThan(6);
       expect((await inspect("site-clerk", 9)).structuredContent).toMatchObject({ status: "unavailable" });
-      for (const withdrawn of ["loopy", "chiang-v4", "site-tempo", "ref-mizu", "archive-linear-full", "el-nav-05", "lp-optimism-io", "lp-poch-studio-hero", "review-mercury-transactions"]) {
+      for (const withdrawn of ["lp-mistral-ai", "lp-mistral-ai-hero", "lp-aligne-co", "lp-aligne-co-hero", "loopy", "chiang-v4", "site-tempo", "ref-mizu", "archive-linear-full", "el-nav-05", "lp-optimism-io", "lp-poch-studio-hero", "review-mercury-transactions"]) {
         expect((await inspect(withdrawn)).structuredContent).toMatchObject({ status: "unavailable" });
       }
 
@@ -341,6 +344,29 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
       expect(await readPair(swapped)).toEqual([right, left]);
     } finally {
       await swapped.close();
+    }
+  });
+
+  it("offers a working checkout form query when no full website matches", async () => {
+    const { client } = await createClient();
+    try {
+      const result = await client.callTool({
+        name: "suggest_directions",
+        arguments: { brief: "quiet ecommerce checkout", kind: "website", theme: "light" },
+      });
+      expect(result.structuredContent).toMatchObject({
+        status: "empty", kind: "website", directions: [], relatedSearch: { input: { kind: "form" } },
+      });
+      const { relatedSearch } = result.structuredContent as { relatedSearch: { input: Record<string, unknown> } };
+      const blocks = result.content as { type: string; text?: string }[];
+      expect(blocks).toHaveLength(1);
+      expect(blocks[0]?.type).toBe("text");
+      expect(blocks[0]?.text).toContain(JSON.stringify(relatedSearch.input));
+      const related = await client.callTool({ name: "explore_elements", arguments: relatedSearch.input });
+      expect(related.structuredContent).toMatchObject({ status: "ok", items: [{ id: "site-stripe-checkout" }] });
+      expect(related.content).toContainEqual(expect.objectContaining({ type: "image" }));
+    } finally {
+      await client.close();
     }
   });
 

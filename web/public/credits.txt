@@ -7,7 +7,7 @@ Components listed with a licence are open source: their code is included or link
 licence, with the licence notice kept. Everything else is a visual reference only.
 To have a reference corrected or removed, contact the Open Design operator.
 
-Catalog curated-v5 · 3814 catalog entries including retained originals under review
+Catalog curated-v7 · 3826 catalog entries including retained originals under review
 
 == Land-book (39) ==
 lp-tryminmin-com | Minmin / Landing page | Minmin | https://www.tryminmin.com/ | found at https://land-book.com/gallery/landings
@@ -3878,3 +3878,17 @@ lp-zero-inc-prospects | Zero / Company search results | Zero | https://zero.inc/
 lp-papermark-com-audit | Papermark / Audit log | Papermark | https://www.papermark.com/ | detail of lp-papermark-com
 lp-runey-app-invoice | Runey / Invoice editor | Runey | https://runey.app/ | detail of lp-runey-app
 lp-fruitful-com-paycheck | Fruitful / Paycheck allocation | Fruitful | https://www.fruitful.com/ | detail of lp-fruitful-com
+
+== Payments and workspaces (10) ==
+site-stripe-checkout | Stripe / Checkout payment methods | Stripe | https://stripe.com/ | detail of site-stripe
+site-stripe-accounts | Stripe / Connected accounts | Stripe | https://stripe.com/ | detail of site-stripe
+site-mercury-accounts | Mercury / Account balances | Mercury | https://mercury.com/ | detail of site-mercury
+lp-wise-com-transfer | Wise / Money transfer | Wise | https://wise.com/ | detail of lp-wise-com
+lp-slash-com-permissions | Slash / Member permissions | Slash | https://www.slash.com/ | detail of lp-slash-com
+lp-moderntreasury-com-flows | Modern Treasury / Pay-ins and payouts | Modern Treasury | https://www.moderntreasury.com/ | detail of lp-moderntreasury-com
+site-linear-issue | Linear / Issue detail and agent panel | Linear | https://linear.app/ | detail of site-linear
+lp-ferndesk-com-inbox | Ferndesk / Support inbox | Ferndesk | https://ferndesk.com/ | detail of lp-ferndesk-com
+site-attio-pipeline | Attio / Sales pipeline | Attio | https://www.attio.com/ | detail of site-attio
+lp-milanote-com-board | Milanote / Project board | Milanote | https://milanote.com/ | detail of lp-milanote-com
+site-linear-cta | Linear / Closing call to action | Linear | https://linear.app/ | detail of site-linear
+site-stripe-cta | Stripe / Closing call to action | Stripe | https://stripe.com/ | detail of site-stripe

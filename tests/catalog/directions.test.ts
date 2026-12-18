@@ -57,11 +57,11 @@ describe("suggestDirections", () => {
     }
   });
 
-  it("falls back to ranked references when no brief word matches", () => {
+  it("keeps unrelated examples out when no brief word matches", () => {
     const result = suggestDirections(repo, { brief: "zzzz qqqq" });
-    expect(result.status).toBe("ok");
+    expect(result.status).toBe("empty");
     expect(result.briefMatched).toBe(false);
-    expect(result.directions).toHaveLength(3);
+    expect(result.records).toEqual([]);
   });
 
   it("builds directions from another kind", () => {

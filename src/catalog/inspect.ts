@@ -194,7 +194,7 @@ export async function inspectElements(
         sliceCount,
         ...(slice ? { slice } : {}),
         details: repository.listAllowedElements()
-          .filter(item => item.pageId === id)
+          .filter(item => item.pageId === id && (inSelection(item) || item.selection === record.selection))
           .map(({ id, title, kind }) => ({ id, title, kind })),
       } : {}),
     };

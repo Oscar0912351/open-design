@@ -7,6 +7,8 @@ export const MAX_SHEET_SIZE = 1536;
 
 export interface ContactSheetEntry {
   number: number;
+  /** Optional explicit row for directions with no second example. */
+  row?: number;
   id: string;
   label: string;
   sublabel: string;
@@ -31,6 +33,8 @@ function truncateText(value: string, maxChars: number): string {
 interface CellRender {
   fitted: { data: Buffer; info: { width: number; height: number } };
   entry: ContactSheetEntry;
+  cellX: number;
+  cellY: number;
   imageLeft: number;
   imageTop: number;
 }
@@ -57,8 +61,9 @@ export async function renderContactSheet(options: {
   const maxBase64Bytes = options.maxBase64Bytes ?? MAX_CALL_BASE64_BYTES;
 
   const render = async (): Promise<RenderedImageAsset | null> => {
-    const cols = entries.length === 1 ? 1 : 2;
-    const rows = Math.ceil(entries.length / cols);
+    const singleColumn = entries.every((entry, index) => entry.row === index);
+    const cols = entries.length === 1 || singleColumn ? 1 : 2;
+    const rows = Math.max(...entries.map((entry, i) => entry.row ?? Math.floor(i / cols))) + 1;
 
     const outerPad = 24;
     const gap = 20;
@@ -78,8 +83,8 @@ export async function renderContactSheet(options: {
     // several threads instead of one after another.
     const cells: CellRender[] = await Promise.all(
       entries.map(async (entry, idx) => {
-        const col = idx % cols;
-        const row = Math.floor(idx / cols);
+        const col = entry.row === undefined ? idx % cols : Number(entries[idx - 1]?.row === entry.row);
+        const row = entry.row ?? Math.floor(idx / cols);
         const cellX = outerPad + col * (cellWidth + gap);
         const cellY = outerPad + row * (cellHeight + gap);
 
@@ -99,6 +104,8 @@ export async function renderContactSheet(options: {
         return {
           entry,
           fitted,
+          cellX,
+          cellY,
           imageLeft: cellX + innerPad + Math.floor((imageBoxWidth - fitted.info.width) / 2),
           imageTop:
             cellY + headerHeight + innerPad + Math.floor((imageBoxHeight - fitted.info.height) / 2),
@@ -112,12 +119,7 @@ export async function renderContactSheet(options: {
     for (let idx = 0; idx < cells.length; idx += 1) {
       const cell = cells[idx];
       if (!cell) continue;
-      const { entry, fitted } = cell;
-
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-      const cellX = outerPad + col * (cellWidth + gap);
-      const cellY = outerPad + row * (cellHeight + gap);
+      const { entry, fitted, cellX, cellY } = cell;
 
       const safeLabel = escapeXml(truncateText(entry.label, 34));
       const safeSub = escapeXml(truncateText(entry.sublabel, 28));
@@ -172,6 +174,7 @@ export async function renderContactSheet(options: {
       maxBase64Bytes,
       entries.map((entry) => [
         entry.number,
+        entry.row ?? null,
         entry.id,
         entry.label,
         entry.sublabel,

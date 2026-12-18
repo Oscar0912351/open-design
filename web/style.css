@@ -293,6 +293,8 @@ article small {
 }
 .frame img {
   display: block;
+  height: auto;
+  object-fit: contain;
   position: absolute;
   max-width: 90%;
   max-height: 86%;
@@ -460,8 +462,7 @@ dialog p {
   left: 0;
 }
 .tile .website.device-mobile img {
-  width: 52%;
-  left: 24%;
+  height: 100%;
 }
 @media (max-width: 500px) {
   .scope {
@@ -787,7 +788,7 @@ dd {
 }
 .tile .frame:not(.website) {
   padding: 0;
-  background: #0d0e10;
+  border: 1px solid var(--line);
 }
 .tile .frame:not(.website) img {
   inset: 0;
@@ -795,7 +796,7 @@ dd {
   height: 100%;
   max-width: none;
   max-height: none;
-  object-fit: cover;
+  object-fit: contain;
   box-shadow: none;
 }
 .compare .frame:not(.website) {

@@ -1,3 +1,5 @@
+import { inSelection, orderValue, rankRecords, compareSortKeys, type SortKey } from "./search.js";
+export { briefTerms, matchedTerms } from "./search.js";
 import { z } from "zod";
 import {
   exploreInputSchema,
@@ -9,6 +11,7 @@ import {
   type FieldError,
   type Theme,
   type Viewport,
+  SELECTIONS,
   THEMES,
 } from "./contract.js";
 
@@ -23,22 +26,15 @@ const cursorPayloadSchema = z.object({
   query: z.string().nullable(),
   code: z.boolean().default(false),
   theme: z.enum(THEMES).nullable().default(null),
+  selection: z.enum(SELECTIONS).default("library"),
   like: z.string().nullable().default(null),
   afterKey: z.tuple([z.number().int(), z.string(), z.string()]),
 });
 
 type CursorPayload = z.infer<typeof cursorPayloadSchema>;
-type SortKey = [number, string, string];
 
 function normalizeText(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
-}
-
-function compareSortKeys(a: SortKey, b: SortKey): number {
-  if (a[0] !== b[0]) return a[0] - b[0];
-  const titleCmp = a[1].localeCompare(b[1], "en");
-  if (titleCmp !== 0) return titleCmp;
-  return a[2].localeCompare(b[2], "en");
 }
 
 function encodeCursor(payload: CursorPayload): string {
@@ -54,126 +50,6 @@ function decodeCursor(raw: string): CursorPayload | null {
   } catch {
     return null;
   }
-}
-
-const STOPWORDS = new Set([
-  "a", "an", "the", "and", "or", "with", "for", "of", "in", "on", "to", "that", "like",
-  "style", "styled", "design", "designs", "ui", "some", "very",
-]);
-
-// Agents describe what they want in their own words; map common phrasings onto catalog traits.
-const SYNONYMS: Record<string, string[]> = {
-  elegant: ["luxury"], premium: ["luxury"], luxurious: ["luxury"], exclusive: ["luxury"], upscale: ["luxury"],
-  clean: ["minimal"], minimalist: ["minimal"], minimalistic: ["minimal"], simple: ["minimal"],
-  magazine: ["editorial"], frosted: ["glassmorphism"], glass: ["glassmorphism"], glow: ["neon-glow"],
-  "3d": ["3d-render"], render: ["3d-render"], noise: ["grain-texture"], grain: ["grain-texture"], grainy: ["grain-texture"],
-  saas: ["productivity", "developer-tool", "ai-product"], portfolio: ["agency"], studio: ["agency"],
-  shop: ["ecommerce"], store: ["ecommerce"], commerce: ["ecommerce"], fashion: ["ecommerce"],
-  finance: ["fintech"], bank: ["fintech"], banking: ["fintech"], payment: ["fintech"], payments: ["fintech"],
-  web3: ["crypto"], blockchain: ["crypto"], ai: ["ai-product"], dev: ["developer-tool"], developer: ["developer-tool"],
-  devtools: ["developer-tool"], chart: ["data-viz"], graph: ["data-viz"], analytics: ["data-viz"],
-  dashboard: ["data-viz", "interface"], landing: ["website", "landing-page"], typography: ["type"], font: ["type"],
-  serif: ["serif-type"], mono: ["mono-type"], monospace: ["mono-type"], animation: ["motion"], animated: ["motion"],
-  moving: ["motion"], interior: ["architecture"], bento: ["bento-grid"], scifi: ["futuristic"], "sci-fi": ["futuristic"],
-  techy: ["futuristic"], vintage: ["retro"], y2k: ["retro"], fun: ["playful"], colorful: ["playful"], colourful: ["playful"],
-  moody: ["cinematic"], atmospheric: ["cinematic"], photo: ["photography"], photos: ["photography"],
-  illustrated: ["illustration"], doodle: ["hand-drawn"],
-};
-
-function singular(token: string): string {
-  return token.length > 3 && token.endsWith("s") && !token.endsWith("ss") ? token.slice(0, -1) : token;
-}
-
-function wordsOf(text: string): string[] {
-  const words = new Set<string>();
-  for (const raw of text.toLowerCase().split(/[^a-z0-9-]+/)) {
-    if (!raw) continue;
-    words.add(raw);
-    words.add(singular(raw));
-    if (raw.includes("-")) for (const part of raw.split("-")) if (part) words.add(singular(part));
-  }
-  return [...words];
-}
-
-function matchesToken(words: string[], token: string): boolean {
-  const alternates = [token, singular(token), ...(SYNONYMS[token] ?? [])];
-  return alternates.some((alt) =>
-    words.some((word) => word === alt || (alt.length >= 4 && word.startsWith(alt))),
-  );
-}
-
-// Words that describe the request rather than the look; dropped from design briefs.
-const BRIEF_STOPWORDS = new Set([
-  ...STOPWORDS, "website", "site", "page", "pages", "landing", "build", "make", "create", "modern",
-  "company", "firm", "business", "brand", "feel", "feels", "should", "want", "need", "needs", "it",
-  "its", "be", "is", "are", "our", "my", "we", "new", "i", "this", "something", "different", "look",
-  "looks", "app", "people", "use", "good", "great", "nice", "cool",
-]);
-
-const wordsCache = new WeakMap<CatalogElementRecord, string[]>();
-
-function recordWords(record: CatalogElementRecord): string[] {
-  const cached = wordsCache.get(record);
-  if (cached) return cached;
-  const words = wordsOf(
-    [
-      record.title, record.kind, ...record.tags, ...(record.design?.traits ?? []), record.observation,
-      record.alt, record.design?.summary, record.source.title, record.source.owner,
-    ].join(" "),
-  );
-  wordsCache.set(record, words);
-  return words;
-}
-
-/** Meaningful, de-duplicated words of a free-text design brief (at most 12). */
-export function briefTerms(brief: string): string[] {
-  const terms = brief.toLowerCase().split(/[^a-z0-9-]+/).filter((t) => t.length > 1 && !BRIEF_STOPWORDS.has(t));
-  return [...new Set(terms)].slice(0, 12);
-}
-
-/** Brief terms a record matches in its title, tags, traits or notes, synonyms included. */
-export function matchedTerms(record: CatalogElementRecord, terms: string[]): string[] {
-  const words = recordWords(record);
-  return terms.filter((term) => matchesToken(words, term));
-}
-
-/** Lower is better: 0 exact, 1 phrase in title/tags/traits, 2 phrase elsewhere or every term, +1 per missing term. */
-// Only the last query per record is kept, so the cache stays bounded by the catalog size.
-const rankCache = new WeakMap<CatalogElementRecord, { query: string; rank: number | null }>();
-
-function computeSearchRank(record: CatalogElementRecord, normalizedQuery: string): number | null {
-  const last = rankCache.get(record);
-  if (last && last.query === normalizedQuery) return last.rank;
-  const rank = computeSearchRankUncached(record, normalizedQuery);
-  rankCache.set(record, { query: normalizedQuery, rank });
-  return rank;
-}
-
-function computeSearchRankUncached(record: CatalogElementRecord, normalizedQuery: string): number | null {
-  const normTitle = normalizeText(record.title);
-  const normKind = normalizeText(record.kind);
-  if (normTitle === normalizedQuery || normKind === normalizedQuery) return 0;
-
-  const labels = [...record.tags, ...(record.design?.traits ?? [])].map(normalizeText);
-  if (normTitle.includes(normalizedQuery) || labels.some((tag) => tag.includes(normalizedQuery))) return 1;
-
-  const prose = normalizeText(
-    [record.observation, record.alt, record.design?.summary, record.source.title, record.source.owner].join(" "),
-  );
-  if (prose.includes(normalizedQuery)) return 2;
-
-  const allTokens = normalizedQuery.split(/[\s,/]+/).filter(Boolean);
-  const meaningful = allTokens.filter((token) => !STOPWORDS.has(token));
-  const tokens = meaningful.length > 0 ? meaningful : allTokens;
-  const words = recordWords(record);
-  const missing = tokens.filter((token) => !matchesToken(words, token)).length;
-  if (missing > Math.floor(tokens.length / 2)) return null;
-  return 2 + missing;
-}
-
-/** Packs relevance and curation into the cursor's numeric slot: relevance first, then best quality. */
-function orderValue(rank: number, record: CatalogElementRecord): number {
-  return rank * 1000 + (100 - (record.quality ?? 50));
 }
 
 function toFieldErrors(error: z.ZodError): FieldError[] {
@@ -213,6 +89,8 @@ export function toSummary(
     height: record.height,
     alt: record.alt,
     usage: record.usage,
+    ...(record.selection ? { selection: record.selection } : {}),
+    ...(record.observation ? { observation: record.observation } : {}),
     ...(record.motionFrames ? { motionFrames: record.motionFrames } : {}),
     ...(record.code ? { code: { license: record.code.license, files: record.code.files?.length ?? 0 } } : {}),
     ...(record.quality !== undefined ? { quality: record.quality } : {}),
@@ -243,6 +121,7 @@ export function browseCatalog(
 
   const input = parsed.data;
   const mode = resolveMode(input);
+  const selection = input.selection ?? "library";
   const limit = input.limit ?? DEFAULT_LIMIT;
   const includeImages = input.images ?? true;
   const normKind = input.kind ? normalizeText(input.kind) : null;
@@ -309,6 +188,7 @@ export function browseCatalog(
       decoded.query !== normQuery ||
       decoded.code !== onlyCode ||
       decoded.theme !== theme ||
+      decoded.selection !== selection ||
       decoded.like !== like
     ) {
       return {
@@ -332,7 +212,7 @@ export function browseCatalog(
     afterKey = decoded.afterKey;
   }
 
-  const allAllowed = repository.listAllowedElements();
+  const allAllowed = repository.listAllowedElements().filter((item) => inSelection(item, selection));
   const target = like ? repository.getAllowedElementById(like) : undefined;
   if (like && !target) {
     return {
@@ -386,28 +266,11 @@ export function browseCatalog(
       })
       .sort((a, b) => compareSortKeys(a.sortKey, b.sortKey));
   } else {
-    const candidates: RankedEntry[] = [];
-    for (const rec of allAllowed) {
-      if (normKind && rec.kind !== normKind) continue;
-      if (normViewport && rec.viewport !== normViewport) continue;
-      if (onlyCode && !rec.code) continue;
-      if (theme && rec.design?.theme !== theme) continue;
-      const similarity = like ? likeOrder.get(rec.id) : 0;
-      if (similarity === undefined) continue;
-
-      const rank = normQuery ? computeSearchRank(rec, normQuery) : 0;
-      if (rank === null) continue;
-      candidates.push({
-        record: rec,
-        sortKey: [
-          like ? similarity * 100_000 + orderValue(rank, rec) : orderValue(rank, rec),
-          normalizeText(rec.title),
-          rec.id,
-        ],
-      });
-    }
-    candidates.sort((a, b) => compareSortKeys(a.sortKey, b.sortKey));
-    ordered = candidates;
+    const candidates = allAllowed.filter((rec) =>
+      (!normKind || rec.kind === normKind) && (!normViewport || rec.viewport === normViewport) &&
+      (!onlyCode || rec.code) && (!theme || rec.design?.theme === theme),
+    );
+    ordered = rankRecords(candidates, normQuery, like ? likeOrder : undefined);
   }
 
   const total = ordered.length;
@@ -431,6 +294,7 @@ export function browseCatalog(
           code: onlyCode,
           theme,
           like,
+          selection,
           afterKey: lastEntry.sortKey,
         })
       : null;

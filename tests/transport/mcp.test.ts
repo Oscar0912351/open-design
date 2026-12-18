@@ -84,7 +84,7 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
     const { client } = await createClient();
     try {
       const browse = await client.callTool({ name: "explore_elements", arguments: { kind: "website", images: false } });
-      const records = repo.listAllowedElements();
+      const records = repo.listAllowedElements().filter((item) => !item.selection || item.selection === "featured");
       expect(browse.structuredContent).toMatchObject({ total: records.filter(item => item.kind === "website").length });
       const heroes = await client.callTool({ name: "explore_elements", arguments: { kind: "hero" } });
       expect(heroes.structuredContent).toMatchObject({
@@ -125,7 +125,7 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
       for (let i = 0; i < pixels.length; i += 1) totalDifference += Math.abs((pixels[i] ?? 0) - (expected[i] ?? 0));
       expect(totalDifference / pixels.length).toBeLessThan(6);
       expect((await inspect("site-clerk", 9)).structuredContent).toMatchObject({ status: "unavailable" });
-      for (const withdrawn of ["loopy", "chiang-v4", "site-tempo", "ref-mizu", "archive-linear-full", "el-nav-05"]) {
+      for (const withdrawn of ["loopy", "chiang-v4", "site-tempo", "ref-mizu", "archive-linear-full", "el-nav-05", "lp-optimism-io", "lp-poch-studio-hero", "review-mercury-transactions"]) {
         expect((await inspect(withdrawn)).structuredContent).toMatchObject({ status: "unavailable" });
       }
 
@@ -152,6 +152,32 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
       expect(extractImages(source.content as { type: string }[])).toHaveLength(0);
       expect(blocks[0]).toContain("npx shadcn@latest add @magicui/marquee");
       expect(blocks.some(text => text.startsWith("File components/ui/marquee.tsx for mu-marquee") && text.includes("export function Marquee"))).toBe(true);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("returns curated singletons and reports missing terms through MCP", async () => {
+    const { client } = await createClient();
+    try {
+      const result = await client.callTool({
+        name: "suggest_directions",
+        arguments: { brief: "clean fintech dashboard with transactions", kind: "dashboard", selection: "featured", theme: "light", viewport: "desktop" },
+      });
+      expect(result.structuredContent).toMatchObject({
+        status: "ok", briefMatched: false,
+
+      });
+      const output = result.structuredContent as { directions: { missing: string[] }[] };
+      expect(output.directions[0]?.missing).toContain("transactions");
+      expect(JSON.stringify(result.content)).toContain("No strong match");
+      const [image] = extractImages(result.content as { type: string; data?: string; mimeType?: string }[]);
+      const sheet = await sharp(Buffer.from(image?.data ?? "", "base64")).metadata();
+      expect(sheet.height).toBeGreaterThan(900);
+      const alternates = await client.callTool({
+        name: "explore_elements", arguments: { kind: "faq", selection: "alternate", images: false },
+      });
+      expect(alternates.structuredContent).toMatchObject({ items: [{ id: "bf-gustavo-infinite-faq" }] });
     } finally {
       await client.close();
     }
@@ -283,6 +309,61 @@ describe("Task 05 MCP Streamable HTTP transport", () => {
       ).toBe(0);
     } finally {
       await transport.close();
+      await client.close();
+    }
+  });
+
+  it("delivers swapped image bytes across the two blind-test catalogs over HTTP", async () => {
+    const swapped = buildApp({
+      repository: await ManifestCatalogRepository.fromFile(path.resolve("fixtures/manifest-swapped.json")),
+      bearerToken: TEST_TOKEN,
+    });
+    await swapped.listen({ host: "127.0.0.1", port: 0 });
+    const readPair = async (server: FastifyInstance) => {
+      const { client } = await createClient(server);
+      try {
+        const response = await client.callTool({
+          name: "inspect_elements", arguments: { ids: ["el-nav-04", "el-nav-05"], view: "crop" },
+        });
+        expect(response.structuredContent).toMatchObject({
+          status: "ok", items: [{ id: "el-nav-04" }, { id: "el-nav-05" }],
+        });
+        const images = extractImages(response.content as { type: string; data?: string; mimeType?: string }[]);
+        expect(images).toHaveLength(2);
+        return images.map((image) => image.data);
+      } finally {
+        await client.close();
+      }
+    };
+    try {
+      const [left, right] = await readPair(trial);
+      expect(left).not.toEqual(right);
+      expect(await readPair(swapped)).toEqual([right, left]);
+    } finally {
+      await swapped.close();
+    }
+  });
+
+  it("infers a mobile product brief and returns its curated image sheet over MCP", async () => {
+    const { client } = await createClient();
+    try {
+      const response = await client.callTool({
+        name: "suggest_directions", arguments: { brief: "lys mobilbank med kontooversigt" },
+      });
+      expect(response.structuredContent).toMatchObject({
+        status: "ok", kind: "interface", briefMatched: true,
+      });
+      const { directions } = response.structuredContent as {
+        directions: { references: { viewport: string; design: { theme: string } }[] }[];
+      };
+      for (const ref of directions.flatMap((direction) => direction.references)) {
+        expect(ref).toMatchObject({ viewport: "mobile", design: { theme: "light" } });
+      }
+      const blocks = extractImages(response.content as { type: string; data?: string; mimeType?: string }[]);
+      expect(blocks).toHaveLength(1);
+      const meta = await sharp(Buffer.from(blocks[0]?.data ?? "", "base64")).metadata();
+      expect(meta.format).toMatch(/^(jpeg|png)$/);
+    } finally {
       await client.close();
     }
   });

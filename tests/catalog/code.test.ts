@@ -17,7 +17,7 @@ describe("published source code", () => {
     const withCode = repo.listAllowedElements().filter((item) => item.code);
     expect(withCode.length).toBeGreaterThan(100);
     const seen: string[] = [];
-    let page = browseCatalog(repo, { code: true, images: false });
+    let page = browseCatalog(repo, { code: true, selection: "all", images: false });
     expect(page.mode).toBe("elements");
     expect(page.total).toBe(withCode.length);
     for (let i = 0; i < 3; i++) {
@@ -28,7 +28,7 @@ describe("published source code", () => {
       if (!page.nextCursor) break;
       const cursor = page.nextCursor;
       expect(browseCatalog(repo, { cursor, images: false }).status).toBe("invalid_input");
-      page = browseCatalog(repo, { code: true, cursor, images: false });
+      page = browseCatalog(repo, { code: true, selection: "all", cursor, images: false });
     }
     expect(new Set(seen).size).toBe(seen.length);
     expect(browseCatalog(repo, { mode: "index", code: true }).status).toBe("invalid_input");

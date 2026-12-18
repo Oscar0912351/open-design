@@ -1,3 +1,4 @@
+import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
@@ -14,6 +15,7 @@ const candidate = z.object({
   title: z.string(),
   note: z.string().nullable(),
   img: filename,
+  viewport: z.enum(["mobile", "desktop"]).optional(),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   full: z.object({ filename, width: z.number(), height: z.number() }),
@@ -62,7 +64,7 @@ export async function registerArchive(
       width,
       height,
       page: { id: page.id, title: page.title },
-      viewport: "desktop",
+      viewport: record.viewport ?? "desktop",
       usage: "inspiration",
       alt: title,
       tags: [record.source, kind],
@@ -123,7 +125,8 @@ export async function registerArchive(
             .toBuffer();
           return reply.type("image/webp").send(cover);
         }
-        return reply.sendFile(file, root);
+        const mime = file.endsWith(".webp") ? "image/webp" : "image/avif";
+        return reply.type(mime).send(createReadStream(path.join(root, file)));
       },
     );
     ready();

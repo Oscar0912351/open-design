@@ -72,8 +72,14 @@ export const designSchema = z.object({
 });
 export type CatalogDesign = z.infer<typeof designSchema>;
 
+export const SELECTIONS = ["library", "featured", "experimental", "alternate", "all"] as const;
+export type Selection = (typeof SELECTIONS)[number];
+const editorialSchema = z.enum(["featured", "experimental", "alternate", "review", "recapture"]);
+export type EditorialStatus = z.infer<typeof editorialSchema>;
+
 export const catalogElementRecordSchema = z.object({
   id: z.string().min(1).regex(/^[a-z0-9][a-z0-9-]*$/),
+  selection: editorialSchema.optional(),
   revision: z.number().int().min(1),
   kind: z.string().min(1).regex(/^[a-z0-9][a-z0-9-]*$/),
   title: z.string().min(1),
@@ -128,6 +134,7 @@ export const exploreInputSchema = z
       .optional(),
     code: z.boolean().optional(),
     theme: z.enum(THEMES).optional(),
+    selection: z.enum(SELECTIONS).optional(),
     like: z.string().trim().min(1).max(200).optional(),
     cursor: z.string().min(1).optional(),
     limit: z
@@ -176,8 +183,10 @@ export interface ExploreItemSummary {
   usage: UsageKind;
   motionFrames?: number;
   code?: { license: string; files: number };
+  selection?: EditorialStatus;
   quality?: number;
   design?: CatalogDesign;
+  observation?: string;
   kindCount?: number;
 }
 
@@ -189,6 +198,7 @@ export type ImageDeliveryStatus =
 
 export const directionsInputSchema = z
   .object({
+    viewport: z.enum(VIEWPORTS).optional(),
     brief: z
       .string()
       .trim()
@@ -202,6 +212,7 @@ export const directionsInputSchema = z
       .regex(/^[a-z0-9][a-z0-9-]*$/, "kind must be a lowercase slug")
       .optional(),
     theme: z.enum(THEMES).optional(),
+    selection: z.enum(SELECTIONS).optional(),
     images: z.boolean().optional(),
   })
   .strict();
@@ -218,6 +229,7 @@ export interface DesignDirection {
   palette: string[];
   /** Brief terms the seed reference matched. */
   matched: string[];
+  missing: string[];
   /** Seed first, then its closest visual neighbours. */
   references: ExploreItemSummary[];
 }
@@ -228,7 +240,7 @@ export interface DirectionsResult {
   brief: string;
   kind: string;
   terms: string[];
-  /** False when too few references matched the brief and directions fall back to rank. */
+  /** True when every seed covers at least half the meaningful terms beyond the requested kind. */
   briefMatched: boolean;
   directions: DesignDirection[];
   /** Records parallel to directions[].references, for rendering only. */
@@ -276,6 +288,7 @@ export interface InspectedElementOk {
   contextAvailable: boolean;
   motionFrames?: number;
   code?: Omit<CatalogCode, "path">;
+  selection?: EditorialStatus;
   quality?: number;
   design?: CatalogDesign;
   similar?: { id: string; title: string; kind: string }[];

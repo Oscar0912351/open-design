@@ -1,4 +1,5 @@
-import { briefTerms, matchedTerms, toSummary } from "./browse.js";
+import { inSelection, matchedTerms, orderValue, parseSearch, patternTerms, requiredTerms } from "./search.js";
+import { toSummary } from "./browse.js";
 import {
   directionsInputSchema,
   type CatalogElementRecord,
@@ -61,52 +62,93 @@ export function suggestDirections(repository: CatalogRepository, rawInput: unkno
   }
 
   const { brief, theme } = parsed.data;
-  const kind = parsed.data.kind ?? "website";
+  const { terms, excluded } = parseSearch(brief, true);
+  const viewport = parsed.data.viewport ?? (terms.includes("mobile") ? "mobile" : terms.includes("desktop") ? "desktop" : undefined);
+  const brightness = theme ?? (terms.includes("dark") ? "dark" : terms.includes("light") ? "light" : undefined);
+  const patterns = patternTerms(terms);
   const all = repository.listAllowedElements();
-  if (!all.some((record) => record.kind === kind)) {
+  const explicitSite = parseSearch(brief).terms.some((term) => ["website", "homepage", "site", "landing"].includes(term));
+  const infer = !parsed.data.kind && !explicitSite && (patterns.length > 0 || viewport === "mobile");
+  const kindHint = parsed.data.kind ?? (infer ? undefined : "website");
+  if (kindHint && !all.some((record) => record.kind === kindHint)) {
     return {
       ...base,
       status: "invalid_input",
       brief,
-      kind,
-      errors: [{ field: "kind", message: `unknown kind '${kind}'; call explore_elements({}) for the index` }],
+      kind: kindHint,
+      errors: [{ field: "kind", message: `unknown kind '${kindHint}'; call explore_elements({}) for the index` }],
       message: "Unknown kind.",
     };
   }
 
-  const terms = briefTerms(brief);
-  const scored = all
-    .filter((record) => record.kind === kind && (!theme || record.design?.theme === theme))
-    .map((record) => ({ record, hits: matchedTerms(record, terms) }))
-    .sort(
-      (a, b) =>
-        b.hits.length - a.hits.length ||
-        (b.record.quality ?? 50) - (a.record.quality ?? 50) ||
-        a.record.id.localeCompare(b.record.id, "en"),
-    );
-  const matched = scored.filter((entry) => entry.hits.length > 0);
-  const briefMatched = matched.length >= DIRECTION_COUNT;
-  const pool = (briefMatched ? matched : scored).slice(0, POOL_SIZE);
-  const allowed = new Map(all.map((record) => [record.id, record]));
+  // Match the pattern before choosing a category. A search result may be a
+  // dropdown or a table, and mobile banking examples may be full interfaces.
+  const intent = terms.filter((term) => term !== brightness && term !== viewport);
+  const required = requiredTerms(intent);
+  const preferred = patterns.find((term) => all.some((item) => item.kind === term)) ?? "interface";
+  const candidates = all.filter((record) =>
+    inSelection(record, parsed.data.selection) && (!kindHint || record.kind === kindHint) &&
+    (!brightness || record.design?.theme === brightness) && (!viewport || record.viewport === viewport) &&
+    !matchedTerms(record, excluded).length,
+  ).map((record) => {
+    const hits = matchedTerms(record, terms);
+    const coverage = intent.filter((term) => hits.includes(term)).length;
+    const gaps = required.filter((word) => !hits.includes(word)).length;
+    return { record, hits, coverage, gaps };
+  }).filter(({ hits }) => patterns.every((term) => hits.includes(term)))
+    .sort((a, b) => a.gaps - b.gaps || b.coverage - a.coverage ||
+      Number(b.record.kind === preferred) - Number(a.record.kind === preferred) ||
+      orderValue(0, a.record) - orderValue(0, b.record) ||
+      a.record.id.localeCompare(b.record.id, "en"));
 
-  const picked: { seed: CatalogElementRecord; hits: string[]; members: CatalogElementRecord[] }[] = [];
-  const used = new Set<string>();
+  const kind = kindHint ?? candidates[0]?.record.kind ?? preferred;
+  const scored = candidates.filter((entry) => entry.record.kind === kind);
+  const context = intent.filter((term) => term !== kind);
+  const minimum = Math.max(1, Math.ceil(context.length / 2));
+  const strong = scored.filter(({ hits, gaps }) =>
+    !gaps && (context.filter((term) => hits.includes(term)).length >= minimum ||
+      (infer && !context.length && patterns.length > 0)),
+  );
+  // Even a fallback must show the requested pattern. Keep alternatives with
+  // the fewest missing requirements and apply the same rule to neighbours.
+  const partial = scored.filter((entry) => entry.gaps === scored[0]?.gaps &&
+    entry.coverage > 0 && (!required.length || entry.gaps < required.length));
+  const briefMatched = strong.length > 0;
+  const compatible = briefMatched ? strong : partial.length ? partial : required.length ? [] : scored;
+  const pool = compatible.slice(0, POOL_SIZE);
+  const allowed = new Map(compatible.map(({ record }) => [record.id, record]));
+
+  const picked: typeof scored = [];
+  const sources = new Set<string>();
   for (const strict of [true, false]) {
-    for (const { record, hits } of pool) {
+    for (const entry of pool) {
       if (picked.length === DIRECTION_COUNT) break;
-      if (used.has(record.id)) continue;
-      if (picked.some((p) => p.seed.similar?.includes(record.id) || record.similar?.includes(p.seed.id))) continue;
+      const { record } = entry;
+      if (sources.has(record.source.id)) continue;
       const style = styleOf(record);
-      if (strict && style && picked.some((p) => styleOf(p.seed) === style && p.seed.design?.theme === record.design?.theme)) continue;
-      const neighbours = (record.similar ?? [])
-        .map((id) => allowed.get(id))
-        .filter((item): item is CatalogElementRecord => item !== undefined && !used.has(item.id) && (item.quality ?? 50) >= MIN_NEIGHBOUR_QUALITY);
-      const members = [record, ...neighbours].slice(0, MEMBERS_PER_DIRECTION);
-      if (members.length < 2) continue;
-      for (const member of members) used.add(member.id);
-      picked.push({ seed: record, hits, members });
+      if (strict && picked.some(({ record: other }) =>
+        other.similar?.includes(record.id) || record.similar?.includes(other.id) ||
+        (style && styleOf(other) === style && other.design?.theme === record.design?.theme),
+      )) continue;
+      sources.add(record.source.id);
+      picked.push(entry);
     }
   }
+
+  // Reserve the strongest seeds before assigning neighbours. A single good
+  // example is still useful when the visual index has no compatible pair.
+  const groups = picked.map(({ record, hits }) => {
+    const members = [record];
+    for (const id of record.similar ?? []) {
+      const item = allowed.get(id);
+      if (!item || sources.has(item.source.id) ||
+          (item.selection !== "featured" && (item.quality ?? 50) < MIN_NEIGHBOUR_QUALITY)) continue;
+      members.push(item);
+      sources.add(item.source.id);
+      if (members.length === MEMBERS_PER_DIRECTION) break;
+    }
+    return { seed: record, hits, members };
+  });
 
   if (picked.length === 0) {
     return {
@@ -115,11 +157,11 @@ export function suggestDirections(repository: CatalogRepository, rawInput: unkno
       brief,
       kind,
       terms,
-      message: `No ${kind} references${theme ? ` with theme '${theme}'` : ""} are available for directions.`,
+      message: `No ${kind} references match the requested pattern and filters. Try explore_elements with fewer constraints.`,
     };
   }
 
-  const directions: DesignDirection[] = picked.map(({ seed, hits, members }, index) => {
+  const directions: DesignDirection[] = groups.map(({ seed, hits, members }, index) => {
     const traits = sharedTraits(members);
     const style = styleOf(seed);
     const seedTheme = seed.design?.theme ?? "mixed";
@@ -130,6 +172,7 @@ export function suggestDirections(repository: CatalogRepository, rawInput: unkno
       traits,
       palette: (seed.design?.palette ?? []).slice(0, 4),
       matched: hits,
+      missing: terms.filter((term) => !hits.includes(term)),
       references: members.map((member, position) => toSummary(member, position + 1)),
     };
   });
@@ -142,6 +185,6 @@ export function suggestDirections(repository: CatalogRepository, rawInput: unkno
     terms,
     briefMatched,
     directions,
-    records: picked.map((p) => p.members),
+    records: groups.map((p) => p.members),
   };
 }

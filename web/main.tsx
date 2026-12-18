@@ -1,3 +1,5 @@
+import type { Selection } from "../src/catalog/contract";
+import { inSelection, orderValue, rankRecords } from "../src/catalog/search";
 import {
   lazy,
   Suspense,
@@ -51,14 +53,14 @@ const consolePages = [
 
 // Best-ranked first, categories interleaved so the first screen shows a mix.
 function arrange(rows: SampleCard[]) {
-  const sorted = rows.sort((a, b) => (b.quality ?? 50) - (a.quality ?? 50));
+  const sorted = rows.sort((a, b) => orderValue(0, a) - orderValue(0, b));
   const seen = new Map<string, number>();
   const ranked = sorted.map((item) => {
     const rank = seen.get(item.kind) ?? 0;
     seen.set(item.kind, rank + 1);
     return { item, rank };
   });
-  return ranked.sort((a, b) => a.rank - b.rank).map(({ item }) => item);
+  return ranked.sort((a, b) => Number(b.item.selection === "featured") - Number(a.item.selection === "featured") || a.rank - b.rank).map(({ item }) => item);
 }
 
 function SourceCode({ item }: { item: Sample }) {
@@ -383,6 +385,7 @@ function Inspection({
           "Reference ID": item.id,
           ...(item.revision ? { Revision: item.revision } : {}),
           Size: `${item.width} × ${item.height} · ${item.viewport}`,
+          ...(item.selection ? { Selection: item.selection } : {}),
           ...(item.quality !== undefined
             ? { Rank: `${String(item.quality)} / 100` }
             : {}),
@@ -459,7 +462,8 @@ function Library({
   const [scope, setScope] = useState(view === "websites" ? "Websites" : "All");
   const [shown, more] = useState(60);
   const [device, selectDevice] = useState("");
-  const [query, search] = useState("");
+  const [edition, setEdition] = useState<Selection>(view === "featured" ? "featured" : "library");
+  const [query, search] = useState(archive ? "" : (params.get("q") ?? "").slice(0, 120));
   const [savedOnly, toggle] = useState(view === "saved");
   const [codeOnly, onlyCode] = useState(view === "code");
   const [saved, save] = useState<string[]>([]);
@@ -550,47 +554,27 @@ function Library({
       warn(true);
     }
   }
-  const list = useMemo(() => items ?? [], [items]);
-  const savedSet = useMemo(() => new Set(saved), [saved]);
-  const byId = useMemo(() => new Map(list.map((x) => [x.id, x])), [list]);
-  // One lowercase search string per reference, built once per load.
-  const haystacks = useMemo(
-    () =>
-      new Map(
-        list.map((x) => [
-          x.id,
-          [
-            x.id,
-            x.title,
-            x.kind,
-            x.alt,
-            x.observation,
-            x.source.title,
-            x.design?.summary,
-            ...(x.design?.traits ?? []),
-            ...x.tags,
-          ]
-            .join(" ")
-            .toLowerCase(),
-        ]),
-      ),
-    [list],
+  const allItems = useMemo(() => items ?? [], [items]);
+  const list = useMemo(
+    () => archive || savedOnly || collection ? allItems : allItems.filter((x) => inSelection(x, edition)),
+    [allItems, archive, edition, savedOnly, collection],
   );
+  const savedSet = useMemo(() => new Set(saved), [saved]);
+  const byId = useMemo(() => new Map(allItems.map((x) => [x.id, x])), [allItems]);
   const counts = useMemo(() => {
     const byGroup = new Map<string, number>();
     let code = 0;
     let motionRefs = 0;
-    let savedRefs = 0;
+    const savedRefs = allItems.filter((item) => savedSet.has(item.id)).length;
     for (const x of list) {
       const kind = group(x);
       byGroup.set(kind, (byGroup.get(kind) ?? 0) + 1);
       if (x.code) code += 1;
       if (x.motionFrames) motionRefs += 1;
-      if (savedSet.has(x.id)) savedRefs += 1;
     }
     return { byGroup, code, motion: motionRefs, saved: savedRefs };
-  }, [list, savedSet]);
-  const devices = useMemo(() => [...new Set(list.map((x) => x.viewport))], [list]);
+  }, [allItems, list, savedSet]);
+  const devices = useMemo(() => [...new Set(allItems.map((x) => x.viewport))], [allItems]);
   const scoped = useMemo(
     () => list.filter((x) => scope === "All" || group(x) === scope),
     [list, scope],
@@ -599,8 +583,8 @@ function Library({
   const deferredQuery = useDeferredValue(query);
   const searchText = deferredQuery.trim().toLowerCase();
   const visible = useMemo(
-    () =>
-      scoped.filter(
+    () => {
+      const filtered = scoped.filter(
         (x) =>
           (!kind || x.kind === kind) &&
           (!device || x.viewport === device) &&
@@ -608,9 +592,11 @@ function Library({
           (!codeOnly || !!x.code) &&
           (!motion || !!x.motionFrames) &&
           (!theme || x.design?.theme === theme) &&
-          (collection === null || activeFolder?.ids.includes(x.id)) &&
-          (haystacks.get(x.id) ?? "").includes(searchText),
-      ),
+          (collection === null || activeFolder?.ids.includes(x.id)),
+      );
+      if (!searchText) return filtered;
+      return rankRecords(filtered, searchText).map(({ record }) => record);
+    },
     [
       scoped,
       kind,
@@ -622,7 +608,6 @@ function Library({
       theme,
       collection,
       activeFolder,
-      haystacks,
       searchText,
     ],
   );
@@ -654,6 +639,7 @@ function Library({
     selectDevice("");
     toggle(false);
     onlyCode(false);
+    setEdition("library");
     setTheme("");
     setMotion(false);
     setCollection(null);
@@ -691,10 +677,7 @@ function Library({
       </p>
       {missing && <p role="alert">This reference is no longer available.</p>}
       <div className="scope">
-        {(archive
-          ? ["All", "Websites", "Elements"]
-          : ["All", "Websites", "Interfaces", "Elements"]
-        )
+        {["All", "Websites", "Interfaces", "Elements"]
           .filter(
             (label) =>
               label === "All" || (counts.byGroup.get(label) ?? 0) > 0,
@@ -749,6 +732,19 @@ function Library({
         </select>
         {!archive && (
           <>
+            {!savedOnly && collection === null && (
+              <select aria-label="Selection" value={edition} onChange={(e) => {
+                setEdition(e.target.value as Selection);
+                filter("");
+                setScope("All");
+              }}>
+                <option value="library">Library</option>
+                <option value="featured">Editor's picks</option>
+                <option value="experimental">Experimental</option>
+                <option value="alternate">Alternate takes</option>
+                <option value="all">All references</option>
+              </select>
+            )}
             <select
               aria-label="Theme"
               value={theme}
@@ -780,7 +776,7 @@ function Library({
                 ))}
               </select>
             )}
-            {counts.motion > 0 && (
+            {(counts.motion > 0 || motion) && (
               <button
                 className="btn"
                 aria-pressed={motion}
@@ -793,7 +789,7 @@ function Library({
             )}
           </>
         )}
-        {counts.code > 0 && (
+        {(counts.code > 0 || codeOnly) && (
           <button
             className="btn"
             aria-pressed={codeOnly}
@@ -815,7 +811,7 @@ function Library({
             {collection} ×
           </button>
         )}
-        {(theme ||
+        {(edition !== "library" || theme ||
           query ||
           motion ||
           codeOnly ||

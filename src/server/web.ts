@@ -33,10 +33,11 @@ type SampleCard = {
   observation?: string;
   motionFrames?: number;
   contextAvailable?: boolean;
+  selection?: InspectedElementOk["selection"];
   quality?: number;
   code?: { license: string };
   design?: Pick<NonNullable<InspectedElementOk["design"]>, "summary" | "theme" | "traits">;
-  source: { title: string; owner?: string };
+  source: { id: string; title: string; owner?: string };
 };
 
 /** The full record for one reference, still rights-filtered by the repository. */
@@ -117,6 +118,7 @@ function toCard(item: SampleDetail): SampleCard {
     alt: item.alt,
     tags: item.tags,
     source: {
+      id: item.source.id,
       title: item.source.title,
       ...(item.source.owner ? { owner: item.source.owner } : {}),
     },
@@ -124,6 +126,7 @@ function toCard(item: SampleDetail): SampleCard {
   if (item.observation !== undefined) card.observation = item.observation;
   if (item.motionFrames !== undefined) card.motionFrames = item.motionFrames;
   if (item.contextAvailable) card.contextAvailable = true;
+  if (item.selection) card.selection = item.selection;
   if (item.quality !== undefined) card.quality = item.quality;
   if (item.code) card.code = { license: item.code.license };
   if (item.design) {
@@ -177,14 +180,15 @@ function payloadFor(repository: CatalogRepository): Promise<Payload> {
 function encode(payload: Payload, encoding: "br" | "gzip"): Promise<Buffer> {
   const cached = payload.compressed.get(encoding);
   if (cached) return Promise.resolve(cached);
-  const done =
-    encoding === "br"
-      ? brotli(payload.json, BROTLI_OPTIONS)
-      : gzipAsync(payload.json, { level: 6 });
+  const done = compressJson(payload.json, encoding);
   return done.then((buffer) => {
     payload.compressed.set(encoding, buffer);
     return buffer;
   });
+}
+
+function compressJson(body: Buffer, encoding: "br" | "gzip") {
+  return encoding === "br" ? brotli(body, BROTLI_OPTIONS) : gzipAsync(body);
 }
 
 function acceptEncoding(request: FastifyRequest, encoding: "br" | "gzip"): boolean {
@@ -222,7 +226,7 @@ async function sendSamples(
   if (body.length < 4096) return reply.send(body);
   for (const encoding of ["br", "gzip"] as const) {
     if (!acceptEncoding(request, encoding)) continue;
-    const compressed = await encode(payload, encoding);
+    const compressed = selected ? await compressJson(body, encoding) : await encode(payload, encoding);
     reply.header("content-encoding", encoding).header("vary", "accept-encoding");
     return reply.send(compressed);
   }
@@ -236,7 +240,7 @@ export function registerDemoWeb(
   root: string,
 ) {
   if (
-    !["fixtures-v1-a", "fixtures-v1-b", "curated-v2", "curated-v3"].includes(
+    !["fixtures-v1-a", "fixtures-v1-b", "curated-v2", "curated-v3", "curated-v4", "curated-v5"].includes(
       repository.catalogVersion,
     )
   ) {

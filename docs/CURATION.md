@@ -1,0 +1,74 @@
+# Open Design · plan for kuratering og agentsøgning
+
+## 1. Ryd op uden datatab
+
+Bevar stabile ID'er, originale filer, licenser og kildehenvisninger. Prioritér redaktionelle valg ved lige relevans. Hold eksperimenter og alternative optagelser tilgængelige ved aktivt tilvalg. Fjern fejloptagelser og uafklarede sider fra alle opslag, inklusive kontekst og lighed. Giv et brugbart udsnit eget liv, hvis dets helside udgår.
+
+## 2. Find den rigtige funktion
+
+Del søgning mellem bibliotek og MCP. Test især dashboard, login, fakturatabel og tomme tilstande. En stil må ikke alene opfylde et funktionsønske. Respektér type, tema, enhed og fravalg i alle viste eksempler. Vis hvilke ord der mangler, og lad en god reference stå alene, når den ingen egnede naboer har.
+
+## 3. Udvid med konkrete skærmbilleder
+
+Prioritér tabeller, transaktioner, analyse, formularer og mobil. Start med præcise udsnit af eksisterende godkendte kilder. Kontrollér hvert udsnit visuelt, og skriv én konkret observation om et designvalg. Registrér nye eksterne kilder separat til lokal gennemgang. En kandidat skal have original, ophav, kontekst og eksplicit tilladelse til modeldeling før optagelse.
+
+## 4. Mål løbende
+
+Kør de samme 20 briefs og 20 søgninger ved ændringer. Kontrollér alle viste naboer, også dem uden for billedarket. Følg op på tomme resultater som huller i samlingen. Kontrollér web på mobil og desktop og kør typecheck, lint, test og build. Den afsluttende prøve med en ekstern billedagent følger [protokollen](../tests/vision/protocol.md).
+
+## Anden runde i curated-v5
+
+[Se de 105 udvalgte referencer lokalt](http://127.0.0.1:18975/#library?view=featured). Standardvisningen har 3.742 opslag. 40 eksperimenter og seks alternativer kræver aktivt tilvalg. 23 genoptagelser og tre uafklarede opslag er holdt ude af både bibliotek og MCP.
+
+Jeg har rettet 145 eksisterende opslag, heraf 65 enheder og 46 kategorier. Tallene overlapper. Enheden beskriver den viste brugerflade. På udvalgte telefonbilleder følger temaet selve skærmen, så den lyse baggrund rundt om telefonen ikke afgør temaet. Seks nye udsnit fra godkendte sider viser Steeps analyseværktøj, Mollies prognose, Zeros søgeresultater, Papermarks aktivitetslog, Runeys fakturaeditor og Fruitfuls indkomstfordeling. Hvert udsnit har et kildeopslag og et markeret område i originalen.
+
+| Lokal kontrol | v4 | v5 |
+|---|---:|---:|
+| [Mobilbank](http://127.0.0.1:18975/#library?q=mobilbank) | 0 | 8 |
+| [Fakturatabel](http://127.0.0.1:18975/#library?q=fakturatabel) | 0 | 2 |
+| [Søgeresultater](http://127.0.0.1:18975/#library?q=s%C3%B8geresultater) | 0 | 4 |
+| Tomme søgninger | 3 af 20 | 0 af 20 |
+| Stærke match efter katalogets regler | 11 af 20 | 17 af 20 |
+| Briefs uden forslag | 4 af 20 | 2 af 20 |
+| Forkert type blandt relaterede eksempler | 0 af 38 | 0 af 17 |
+| Forkert eksplicit tema blandt relaterede eksempler | 0 af 29 | 0 af 8 |
+
+Kør `npm run --silent bench:curation` fra projektroden for at se alle resultater, valgte ID'er og manglende ord. Styrken måler ord og egenskaber i kataloget. Et delvist match for et lyst finansdashboard mangler stadig transaktioner. Hele lyse websteder med checkout og mobile dashboards med rejsekalender mangler helt. Et mobilkøb eller en enkelt datovælger opfylder kun dele af de ønsker.
+
+MCP-testene bekræfter, at billeddata bytter plads, når testkataloget skifter. Den eksterne blindprøve af modellens billedforståelse afventer stadig en selvstændig klient.
+
+## Første runde i curated-v4
+
+Første runde gav 65 udvalgte referencer. Af de eksisterende optagelser er 22 sat til genoptagelse og 3 til kontrol. De 28 eksperimenter omfatter også fire tilknyttede topudsnit. Fem alternativer kan findes separat. Bibliotekets standardvisning indeholder 3.750 opslag. Udvalget bygger på den første visuelle gennemgang af 890 forhåndsvisninger.
+
+| Kontrol i det lokale katalog | Før | Efter |
+|---|---:|---:|
+| Relaterede eksempler med forkert type | 83 af 158 | 0 af 38 |
+| Relaterede eksempler med forkert eksplicit tema | 28 af 93 | 0 af 29 |
+| Søgninger med gentagne kilder i første resultatgruppe | 5 af 20 | 0 af 20 |
+| Antal resultater for ”clean dashboard” | 730 | 14 |
+
+De strammere filtre giver færre sammenligninger. Fire af de 20 briefs gav ingen forslag. Næste prioritet er mobilbank, fakturatabeller, søgeresultater og lyse produktflader. [Testene](../tests/catalog/curation.test.ts) gentager forespørgslerne lokalt. En ekstern agent er endnu ikke afprøvet.
+
+## Kø til nye kilder
+
+17 kandidater ligger i [det lokale arkiv](http://127.0.0.1:18975/#archive) med kilde og udsnit. Linear Mobile afventer en mere læsbar optagelse. Ingen af kandidaterne er delt med agenter.
+
+- Første runde · [Mercury · Transactions](https://demo.mercury.com/transactions) — Gemte visninger, filtre på samme linje, tre summer og en transaktionstabel. Sammenlign normalvisning med en valgt række.
+- Første runde · [Plausible · Live demo](https://plausible.io/plausible.io) — En række nøgletal styrer én stor graf. To små tabeller under grafen forklarer trafikken. Sammenlign også ved mobilbredde.
+- Første runde · [Attio · Table views](https://attio.com/help/reference/managing-your-data/views/create-and-manage-table-views) — Brug den faktiske tabel i guiden. Se forskellen mellem kolonner med status, navn og dato, og undersøg rækkens handlinger.
+- Første runde · [Things · Today](https://culturedcode.com/things/features/) — Sammenlign samme dagsliste på telefon og computer. Læg mærke til, hvad der sker med sidepanelet og oprettelsesknappen.
+- Første runde · [Monarch · Tracking](https://www.monarch.com/features/tracking) — Konti i grupper med højrestillede beløb og en samlet kurve. Vælg selve telefonskærmen fra produktsektionen.
+- Første runde · [FRAMA · Chairs](https://framacph.com/collections/chairs) — Produktets placering, lille prislinje og åben kategoriliste giver plads til en stor tekst midt i sortimentet.
+- Anden runde · [Mercury · Dashboard](https://demo.mercury.com/dashboard) — Én række af handlinger over saldo og graf. Knyt til transaktionslisten som ét sammenhængende forløb.
+- Anden runde · [Plain · Insights](https://plain.com/changelog/build-custom-dashboards-in-insights) — En kort indledning står ved siden af graferne. Skeln mellem filtre for hele rapporten og valg for én graf.
+- Anden runde · [Linear · Display options](https://linear.app/docs/display-options) — Studér den åbne menu til visning, sortering, gruppering og synlige felter. Bevar gruppernes rækkefølge.
+- Anden runde · [Stripe · Checkout](https://stripe.com/checkout) — Sammenlign ordresammendrag og betalingsfelter på computer og telefon. Afgræns til formularen uden kampagnebaggrund.
+- Anden runde · [Framer · Pricing](https://www.framer.com/pricing) — Rolig mørk sammenligning med samme prislinje og vandrette skel. Undersøg også vælgeren for forbrug.
+- Anden runde · [Craft · Pricing](https://www.craft.do/pricing) — Privatplaner hører sammen, teamplanen står for sig. Brug grupperingen og placeringen af periodevalg.
+- Anden runde · [Tremor · Charts](https://www.tremor.so/) — Sammenlign direkte etiketter, enheder og farver på serie- og søjlediagrammer. Brug som komponentstudie.
+- Anden runde · [Pentagram · Work](https://www.pentagram.com/work) — Små og store værker deler grundlinjer. Projekttekst er knyttet til sit billede uden en ekstra kortflade.
+- Anden runde · [Are.na · How it works](https://www.are.na/) — En kort indledning med bogstavliste og et produktudsnit efter et stort ophold. Velegnet til tekstbårne tjenester.
+- Anden runde · [Plain · Changelog](https://plain.com/changelog) — Dato i en smal venstre kolonne, titel og resumé på fælles akse. Brug til historik og udgivelsesnoter.
+- Anden runde · [Linear · Mobile](https://linear.app/mobile) — Undersøg indbakke og komprimeret læsning længere nede på siden. Hold iscenesatte telefonfotos ude af UI-udvalget.
+- Anden runde · [Cosmos · Search](https://www.cosmos.so/) — Se hvordan tekstsøgning og farvevalg kan dele ét felt. Brug filtrene og den lignende søgning som inspiration til selve Open Design.

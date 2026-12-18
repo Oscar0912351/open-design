@@ -45,7 +45,7 @@ export function Dialog({
  */
 export type SampleCard = Pick<
   InspectedElementOk,
-  "id" | "title" | "kind" | "viewport" | "width" | "height" | "alt"
+  "id" | "title" | "kind" | "viewport" | "width" | "height" | "alt" | "selection"
 > & {
   tags: string[];
   observation?: string;
@@ -57,7 +57,7 @@ export type SampleCard = Pick<
     NonNullable<InspectedElementOk["design"]>,
     "summary" | "theme" | "traits"
   >;
-  source: { title: string; owner?: string };
+  source: { id?: string; title: string; owner?: string };
   /** Set by the local review list only. */
   archive?: boolean;
 };

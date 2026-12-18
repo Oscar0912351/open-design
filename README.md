@@ -122,20 +122,30 @@ test demo keeps its separate, unchanged 15-item manifest.
 
 ## Ranking and design notes
 
-Every reference in `fixtures/pages.json` carries `quality` (1-100, a
-percentile within pages or within components), `design` and `similar`.
-Browsing returns the best-ranked first and the index shows each kind's best
-reference. `design.theme` and `design.palette` are measured from the pixels;
-`design.traits` (style, visuals, type, layout, industry) come from zero-shot
-CLIP ViT-L/14 classification and are hints, not curation. `quality` blends
-the curation level of the source, a CLIP aesthetic score within the family,
-sharpness, and whether motion, code or a full page is available, with a
-penalty for near-duplicates. `similar` lists the six closest references by
-image embedding from other pages or sources.
+The library and MCP use the same search and editorial choices. See the
+[curation plan](docs/CURATION.md). Open `/#library?view=featured` for the
+editor's picks or `/#library?q=invoice%20table` for a specific query.
+Run `npm run --silent bench:curation` for a JSON report covering the 20 briefs
+and 20 searches shared with the regression tests. Both `explore_elements` and `suggest_directions` take a
+`selection` filter. The default `library` includes regular and featured work.
+Use `featured`, `experimental`, `alternate` or `all` to change the selection.
+Records awaiting review or recapture stay outside the repository, including
+direct inspection and page context. Existing IDs and original files are retained.
 
-Agents search by look with `query` (synonyms such as "elegant" → luxury,
-partial matches ranked lower), filter with `theme: "dark" | "light" | "mixed"`
-and open visually similar work with `like: "<id>"`.
+Search prioritises the requested pattern, then editorial choices and automated
+rank. Additional crops of the same source follow other results. Danish and
+English keywords and exclusions such as `uden gradienter` and `without motion`
+are supported. Directions respect kind, theme, viewport and selection for every
+image. A seed can stand alone. Check `briefMatched` and each seed's `missing`
+terms before picking a direction. A fallback is only a general visual example.
+
+Editorial observations describe what to study. Optional `quality` is the
+automated percentile within pages or components. It combines source, CLIP
+aesthetics, sharpness, availability of motion, code or a full page, and a
+near-duplicate penalty. Theme and palette come from pixels. Reviewed phone
+screens can use the screen theme instead of the surrounding canvas. CLIP traits are
+hints. New details can have a measured palette before embeddings, ranks or
+`similar` links exist. Use `like` for indexed visual neighbours.
 
 The enrichment runs locally after a catalog build and is not part of the
 server: `node embed.mjs` (image embeddings and pixel metrics, cached in
@@ -149,12 +159,14 @@ are bundled, mounted in Central mode, or passed to the MCP repository.
 
 ## Directions and agent workflow
 
-`suggest_directions({ brief, kind?, theme?, images? })` returns up to three
-directions. Each one is a seed reference that matches the brief's words and
-synonyms, plus its closest visual neighbours from `similar`. Seeds are kept
-apart by excluding each other's neighbours and repeating the same theme and
-style. The contact sheet shows one direction per row with its seed and nearest
-neighbour.
+`suggest_directions({ brief, kind?, theme?, viewport?, selection?, images? })`
+returns up to three directions. An explicit kind wins. For mobile screens and
+named patterns the server infers a category from matching records. General
+style briefs default to websites. A requested pattern must also appear in
+neighbours. For example, an invoice table excludes unrelated tables, even if
+their colours are similar. The contact sheet shows the seed and at most one
+neighbour per row. Structured results include up to three neighbours.
+The `similar` lists include editorial comparisons for reviewed product screens.
 
 The server sends `instructions` at `initialize` with the workflow: brief →
 direction → explore → inspect → build. The prompt `design_with_references`

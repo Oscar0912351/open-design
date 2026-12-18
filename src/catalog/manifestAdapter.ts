@@ -20,7 +20,12 @@ export class ManifestCatalogRepository implements CatalogRepository {
   ) {
     this.fixturesRoot = fixturesRoot;
     this.catalogVersion = catalogVersion;
-    this.allowedItems = allItems.filter(isAllowedForAgent);
+    const published = allItems.filter((item) =>
+      isAllowedForAgent(item) && item.selection !== "review" && item.selection !== "recapture",
+    );
+    // A detail cannot expose a withheld page through its context image.
+    const publishedIds = new Set(published.map((record) => record.id));
+    this.allowedItems = published.filter((record) => !record.pageId || publishedIds.has(record.pageId));
     this.allowedById = new Map(this.allowedItems.map((item) => [item.id, item]));
   }
 

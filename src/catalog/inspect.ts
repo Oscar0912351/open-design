@@ -13,6 +13,7 @@ import {
   type InspectResult,
   type RenderedImageAsset,
 } from "./contract.js";
+import { inSelection } from "./search.js";
 import { renderContextView } from "../media/context.js";
 import { MAX_CALL_BASE64_BYTES, renderCropDetail } from "../media/crop.js";
 
@@ -162,6 +163,7 @@ export async function inspectElements(
       height: record.height,
       alt: record.alt,
       usage: record.usage,
+      ...(record.selection ? { selection: record.selection } : {}),
       ...(record.usage === "reusable" && record.componentRef
         ? { componentRef: record.componentRef }
         : {}),
@@ -184,7 +186,7 @@ export async function inspectElements(
       ...(record.similar?.length ? {
         similar: record.similar
           .map((similarId) => repository.getAllowedElementById(similarId))
-          .filter((item) => item !== undefined)
+          .filter((item): item is CatalogElementRecord => item !== undefined && inSelection(item))
           .map(({ id, title, kind }) => ({ id, title, kind })),
       } : {}),
       ...(page ? { page: { id: page.id, title: page.title } } : {}),

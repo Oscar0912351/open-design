@@ -5,6 +5,7 @@ import { browseCatalog } from "../catalog/browse.js";
 import {
   EXPLORE_MODES,
   INSPECT_VIEWS,
+  SELECTIONS,
   THEMES,
   VIEWPORTS,
   type CatalogRepository,
@@ -18,7 +19,7 @@ import { renderContactSheet } from "../media/sheet.js";
 
 export const SERVER_INSTRUCTIONS = [
   "Open Design is a library of real, published web design (whole websites, sections, components, motion and 3D) for building interfaces with taste.",
-  "Workflow: 1) suggest_directions with the brief to get three distinct visual directions; 2) pick ONE on purpose and say why it fits; 3) explore_elements to widen it (like: <id>, query, kind, theme); 4) inspect_elements on 1-3 references: view 'crop' with slice=1..N to read a whole page, 'motion' for frames, 'code' only where a code licence is listed; 5) build your own design from the principles you saw (layout, type scale, spacing, colour ratios, imagery, motion), not a copy of one site.",
+  "Workflow: 1) suggest_directions with the brief to get up to three directions. Check briefMatched and missing before choosing; 2) pick ONE on purpose and say why it fits; 3) explore_elements to widen it (like: <id>, query, kind, theme); 4) inspect_elements on 1-3 references: view 'crop' for an overview, then slice only the relevant sections, 'motion' for frames, 'code' only where a code licence is listed; 5) build your own design from the principles you saw (layout, type scale, spacing, colour ratios, imagery, motion), not a copy of one site.",
   "Images are the truth; design notes, traits and ranks are automatic hints. Keep licence notices when you adapt published code. Never paste a whole design.",
 ].join("\n");
 
@@ -28,9 +29,9 @@ export function designWorkflowPrompt(brief: string): string {
     "",
     "Use the Open Design MCP tools before writing UI code:",
     "1. Call suggest_directions with the brief (add kind or theme if the brief implies them).",
-    "2. Look at the sheet. Choose one direction and write two sentences on why it fits the brief better than the others.",
+    "2. Check briefMatched and missing terms. Skip weak matches. Choose a direction only if the images support the brief.",
     '3. Call explore_elements({ like: "<seed id>" }) or a focused query to find 2-3 more references in that direction, including the kinds you need (hero, navigation, pricing, footer, card).',
-    '4. Call inspect_elements on the best 1-3 references. For websites read slices 1..sliceCount; use view "motion" where frames exist.',
+    '4. Call inspect_elements on the best 1-3 references. For websites inspect the overview first, then request relevant slices only; use view "motion" where frames exist.',
     "5. Write a short design spec: layout grid, type scale and pairing, palette with hex values and ratios, imagery, motion, and which reference each decision comes from.",
     "6. Build it. Combine principles from several references into an original design; use published source only where a code licence is listed, and keep its licence notice.",
   ].join("\n");
@@ -44,18 +45,20 @@ function formatDirectionsText(result: DirectionsResult): string {
   if (result.status === "empty") return result.message ?? "No directions available.";
   const lines = [
     `Open Design directions for "${result.brief}" (kind ${result.kind}, catalog ${result.catalogVersion}). Brief terms: ${result.terms.join(", ") || "none"}.`,
-    "Each direction is a seed reference that fits the brief plus its closest visual neighbours. The sheet shows one direction per row: the seed and its nearest neighbour.",
-    "Pick ONE direction on purpose and say why it fits the brief before designing. Then inspect its references and borrow principles (layout, type scale, colour ratios, imagery, motion). Do not blend all three and do not copy one site.",
+    "Each row shows a seed and, when available, a compatible visual neighbour. Matches describe the seed only.",
+    "Choose a direction only if it fits the brief. Then inspect its references and borrow principles (layout, type scale, colour ratios, imagery, motion). Do not blend all three and do not copy one site.",
   ];
   if (!result.briefMatched) {
-    lines.push("Few references matched the brief's words, so these directions are the highest-ranked references. Retry with plain style, mood or industry words.");
+    lines.push("No strong match. These are partial matches or general examples. Check missing terms and try a focused query before choosing.");
   }
   for (const direction of result.directions) {
     const matches = direction.matched.length ? ` | matches ${direction.matched.join(", ")}` : "";
-    lines.push(`${direction.letter}. ${direction.name} | palette ${direction.palette.join(" ") || "-"}${matches}`);
+    const gaps = direction.missing.length ? ` | missing ${direction.missing.join(", ")}` : "";
+    lines.push(`${direction.letter}. ${direction.name} | palette ${direction.palette.join(" ") || "-"}${matches}${gaps}`);
     for (const ref of direction.references) {
-      const quality = ref.quality !== undefined ? ` | rank ${ref.quality}/100` : "";
-      const notes = ref.design ? `\n      ${ref.design.summary}` : "";
+      const quality = ref.selection ? ` | ${ref.selection}` : ref.quality !== undefined ? ` | rank ${ref.quality}/100` : "";
+      const note = ref.observation ?? ref.design?.summary;
+      const notes = note ? "\n      " + note : "";
       lines.push(`   ${direction.letter}${ref.number}. ${ref.id} | ${ref.kind} | "${ref.title}"${quality}${notes}`);
     }
   }
@@ -80,14 +83,15 @@ function formatExploreText(result: ExploreCatalogResult): string {
   const header =
     result.mode === "index"
       ? `Open Design visual index (${result.total} kinds, catalog ${result.catalogVersion}). Each kind is shown with its highest-ranked reference. Call explore_elements({ kind: "<slug>" }) to browse a category, explore_elements({ query: "editorial serif luxury" }) to search by look, mood, industry or colour, add theme: "dark" | "light", or code: true for references that ship source code.`
-      : `Open Design elements (${result.items.length} of ${result.total} shown, catalog ${result.catalogVersion}). Ordered by relevance, then rank (best first). Design notes are automatic hints from the pixels; trust the image over the words. Call inspect_elements({ ids: ["..."], view: "crop" | "motion" | "context" | "code" }) to look closely at 1-3 items; view "motion" works where motion frames are listed and view "code" where a code licence is listed. explore_elements({ like: "<id>" }) shows visually similar references from other makers.`;
+      : `Open Design elements (${result.items.length} of ${result.total} shown, catalog ${result.catalogVersion}). Ordered by relevance, editorial selection and rank, with repeated sources deferred. Design notes are automatic hints from the pixels; trust the image over the words. Call inspect_elements({ ids: ["..."], view: "crop" | "motion" | "context" | "code" }) to look closely at 1-3 items; view "motion" works where motion frames are listed and view "code" where a code licence is listed. explore_elements({ like: "<id>" }) shows visually similar references from other makers.`;
 
   const lines = result.items.map((item) => {
     const countSuffix = item.kindCount !== undefined ? ` (${item.kindCount} items)` : "";
     const code = result.mode === "elements" && item.code ? ` | code ${item.code.license}` : "";
-    const quality = item.quality !== undefined ? ` | rank ${item.quality}/100` : "";
+    const quality = item.selection ? ` | ${item.selection}` : item.quality !== undefined ? ` | rank ${item.quality}/100` : "";
     const line = `${item.number}. ${item.id} (rev ${item.revision}) | ${item.kind}${countSuffix} | "${item.title}" | ${item.viewport} ${item.width}x${item.height} | ${item.usage}${quality}${result.mode === "elements" && item.motionFrames ? ` | motion ${item.motionFrames} frames` : ""}${code}`;
-    return item.design ? `${line}\n   ${item.design.summary}` : line;
+    const note = item.observation ?? item.design?.summary;
+    return note ? `${line}\n   ${note}` : line;
   });
 
   const footer = result.nextCursor
@@ -122,6 +126,7 @@ function formatInspectSummary(result: InspectResult): string {
       `"${entry.title}"`,
       `${entry.viewport} ${entry.width}x${entry.height}`,
       `usage=${entry.usage}`,
+      ...(entry.selection ? [`selection=${entry.selection}`] : []),
       `rights=${entry.source.rights}`,
       `context=${entry.contextAvailable ? "available" : "unavailable"}`,
       entry.motionFrames
@@ -149,7 +154,7 @@ function formatInspectSummary(result: InspectResult): string {
     if (entry.page) parts.push(`Full reference: ${entry.page.title} (${entry.page.id})`);
     if (entry.source.rights === "licensed" || entry.source.rights === "reference") parts.push(`Source: ${entry.source.owner} · ${entry.source.origin}`);
     if (entry.sliceCount) {
-      parts.push(`${entry.slice ? `Slice ${entry.slice}` : "Full page"} of ${entry.sliceCount} slices. Use view='crop' and slice=1..${entry.sliceCount} to read top to bottom.`);
+      parts.push(`${entry.slice ? `Slice ${entry.slice}` : "Full page"} of ${entry.sliceCount} slices. Request individual slices with view='crop' as needed.`);
       for (const detail of entry.details ?? []) parts.push(`${detail.kind}: ${detail.title} (${detail.id})`);
     }
     if (entry.componentRef) {
@@ -213,6 +218,7 @@ export function createOpenDesignMcpServer(
           .boolean()
           .optional()
           .describe("true to list only references that ship source code or an install command"),
+        selection: z.enum(SELECTIONS).optional().describe("Default library includes featured and regular references. Choose featured for editor’s picks, experimental for special effects, alternate for similar takes, or all."),
         theme: z
           .enum(THEMES)
           .optional()
@@ -417,12 +423,14 @@ export function createOpenDesignMcpServer(
     {
       title: "Suggest visual directions for a brief",
       description:
-        "Start here when you have a design brief. Returns up to three distinct visual directions (A, B, C), each a reference that fits the brief plus its closest visual neighbours, with theme, shared traits, palette and one contact sheet (one row per direction). Choose one direction deliberately, then use explore_elements and inspect_elements to study it. Defaults to whole websites; set kind for other categories.",
+        "Start here when you have a design brief. Returns up to three distinct visual directions (A, B, C), each a seed with optional visual neighbours, with theme, shared traits, palette and one contact sheet (one row per direction). Choose one direction deliberately, then use explore_elements and inspect_elements to study it. Infers the category for named patterns and mobile screens. General style briefs default to websites. Set kind to override.",
       inputSchema: {
+        viewport: z.enum(VIEWPORTS).optional().describe("Only references captured at this viewport"),
         brief: z
           .string()
           .describe("What you are designing in plain words: product, audience, mood, style, e.g. 'exclusive minimal architecture studio' (3-500 chars)"),
-        kind: z.string().optional().describe("Category slug from explore_elements({}); default website"),
+        kind: z.string().optional().describe("Optional category slug from explore_elements({}) to override inference"),
+        selection: z.enum(SELECTIONS).optional().describe("Default library includes featured and regular references. Choose featured for editor’s picks, experimental for special effects, alternate for similar takes, or all."),
         theme: z.enum(THEMES).optional().describe("Only directions with this measured brightness: dark, light or mixed"),
         images: z.boolean().optional().describe("Include the contact sheet (default true)"),
       },
@@ -437,13 +445,15 @@ export function createOpenDesignMcpServer(
       const result = suggestDirections(repository, args);
       const content: CallToolResult["content"] = [{ type: "text", text: formatDirectionsText(result) }];
       if (result.status === "ok" && (args.images ?? true)) {
+        let number = 0;
         const entries = result.directions.flatMap((direction, row) =>
           direction.references.slice(0, 2).map((ref, col) => {
             const record = result.records[row]?.[col];
             if (!record) throw new Error(`Missing record for direction ${direction.letter}`);
             const preview = (ref.kind === "website" || ref.kind === "interface") && ref.height > 1400;
             return {
-              number: row * 2 + col + 1,
+              number: ++number,
+              row,
               id: ref.id,
               label: `${direction.letter}${ref.number} ${ref.id}`,
               sublabel: `${preview ? "Top · " : ""}${ref.width}x${ref.height}`,

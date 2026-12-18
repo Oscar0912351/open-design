@@ -7,7 +7,7 @@ Components listed with a licence are open source: their code is included or link
 licence, with the licence notice kept. Everything else is a visual reference only.
 To have a reference corrected or removed, contact the Open Design operator.
 
-Catalog curated-v3 · 3798 references · reviewed 2026-12-13
+Catalog curated-v5 · 3814 catalog entries including retained originals under review
 
 == Land-book (39) ==
 lp-tryminmin-com | Minmin / Landing page | Minmin | https://www.tryminmin.com/ | found at https://land-book.com/gallery/landings
@@ -3858,3 +3858,23 @@ lp-typedarkroom-com | Type Darkroom / Landing page | Type Darkroom | https://typ
 lp-instituteforpostnaturalstudies-org | Institute for Postnatural Studies / Landing page | Institute for Postnatural Studies | https://www.instituteforpostnaturalstudies.org/ | found at https://www.siteinspire.com/
 lp-officebenganz-com | Office Ben Ganz / Landing page | Office Ben Ganz | https://officebenganz.com/ | found at https://www.siteinspire.com/
 lp-atera-spa | atera / Landing page | atera | https://atera.spa/ | found at https://www.siteinspire.com/
+
+== Page details (10) ==
+site-attio-table | Attio / CRM data table | Attio | https://www.attio.com/ | detail of site-attio
+site-attio-chart | Attio / Account health | Attio | https://www.attio.com/ | detail of site-attio
+site-attio-workflow | Attio / Branching automation | Attio | https://www.attio.com/ | detail of site-attio
+lp-seline-com-dashboard | Seline Analytics / Analytics dashboard | Seline Analytics | https://seline.com/ | detail of lp-seline-com
+lp-seline-com-comparison | Seline Analytics / Feature comparison | Seline Analytics | https://seline.com/ | detail of lp-seline-com
+lp-seline-com-faq | Seline Analytics / Questions and answers | Seline Analytics | https://seline.com/ | detail of lp-seline-com
+lp-moderntreasury-com-form | Modern Treasury / Contact sales form | Modern Treasury | https://www.moderntreasury.com/ | detail of lp-moderntreasury-com
+site-stripe-metrics | Stripe / Global metrics | Stripe | https://stripe.com/ | detail of site-stripe
+site-linear-changelog | Linear / Product changelog | Linear | https://linear.app/ | detail of site-linear
+site-mercury-quote | Mercury / Customer quote | Mercury | https://mercury.com/ | detail of site-mercury
+
+== Product details (6) ==
+lp-steep-app-overview | Steep / Analytics workspace | Steep | https://steep.app/ | detail of lp-steep-app
+lp-mollie-com-revenue | Mollie / Revenue and forecast | Mollie | https://www.mollie.com/ | detail of lp-mollie-com
+lp-zero-inc-prospects | Zero / Company search results | Zero | https://zero.inc/ | detail of lp-zero-inc
+lp-papermark-com-audit | Papermark / Audit log | Papermark | https://www.papermark.com/ | detail of lp-papermark-com
+lp-runey-app-invoice | Runey / Invoice editor | Runey | https://runey.app/ | detail of lp-runey-app
+lp-fruitful-com-paycheck | Fruitful / Paycheck allocation | Fruitful | https://www.fruitful.com/ | detail of lp-fruitful-com

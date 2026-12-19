@@ -7,7 +7,7 @@ Components listed with a licence are open source: their code is included or link
 licence, with the licence notice kept. Everything else is a visual reference only.
 To have a reference corrected or removed, contact the Open Design operator.
 
-Catalog curated-v8 · 3826 catalog entries including retained originals under review
+Catalog curated-v10 · 3851 catalog entries including retained originals under review
 
 == Land-book (39) ==
 lp-tryminmin-com | Minmin / Landing page | Minmin | https://www.tryminmin.com/ | found at https://land-book.com/gallery/landings
@@ -3892,3 +3892,32 @@ site-attio-pipeline | Attio / Sales pipeline | Attio | https://www.attio.com/ | 
 lp-milanote-com-board | Milanote / Project board | Milanote | https://milanote.com/ | detail of lp-milanote-com
 site-linear-cta | Linear / Closing call to action | Linear | https://linear.app/ | detail of site-linear
 site-stripe-cta | Stripe / Closing call to action | Stripe | https://stripe.com/ | detail of site-stripe
+
+== Interface and editorial details (16) ==
+lp-sweetgreen-com-menu | sweetgreen / Restaurant menu with category tabs | sweetgreen | https://www.sweetgreen.com/ | detail of lp-sweetgreen-com
+lp-bose-com-home-swatches | Bose / Product cards with color swatches | Bose | https://www.bose.com/home | detail of lp-bose-com-home
+lp-reclaim-ai-schedule | Reclaim / Weekly schedule with conflict inspector | Reclaim | https://reclaim.ai/ | detail of lp-reclaim-ai
+lp-functionhealth-com-comparison | Function Health / Health plan comparison table | Function Health | https://www.functionhealth.com/ | detail of lp-functionhealth-com
+lp-wise-com-rates | Wise / Exchange rate comparison | Wise | https://wise.com/ | detail of lp-wise-com
+lp-heptabase-com-database | Heptabase / Nested tags and database filters | Heptabase | https://heptabase.com/ | detail of lp-heptabase-com
+lp-monetamac-com-results | Moneta / Launch metrics and milestones | Moneta | https://monetamac.com/ | detail of lp-monetamac-com
+lp-alisoneroman-com-recipes | Alison Roman / Recipe index with bookmarks | Alison Roman | https://www.alisoneroman.com/ | detail of lp-alisoneroman-com
+lp-alisoneroman-com-categories | Alison Roman / Editorial category index | Alison Roman | https://www.alisoneroman.com/ | detail of lp-alisoneroman-com
+lp-getfernand-com-rules | Fernand / Support automation rule builder | Fernand | https://getfernand.com/ | detail of lp-getfernand-com
+lp-getfernand-com-customer | Fernand / Customer account inspector | Fernand | https://getfernand.com/ | detail of lp-getfernand-com
+lp-workos-com-authkit-signin | WorkOS / Email and social sign-in | WorkOS | https://workos.com/authkit | detail of lp-workos-com-authkit
+lp-basedash-com-retention | Basedash / Grouped retention bars | Basedash | https://www.basedash.com/ | detail of lp-basedash-com
+lp-bevel-health-biomarkers | Bevel / Mobile health indicators | Bevel | https://www.bevel.health/ | detail of lp-bevel-health
+lp-flatfile-com-assistant | Flatfile / Assistant with inline change summary | Flatfile | https://flatfile.com/ | detail of lp-flatfile-com
+lp-cleanshot-com-recording | CleanShot X for Mac / Recording feature grid | CleanShot X for Mac | https://cleanshot.com/ | detail of lp-cleanshot-com
+
+== Interaction studies (9) ==
+cmdk-raycast | Command palette with nested actions | Paco Coursey | https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/website/components/cmdk/raycast.tsx | https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/website/components/cmdk/raycast.tsx | MIT https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/LICENSE.md
+cmdk-linear | Issue command palette | Paco Coursey | https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/website/components/cmdk/linear.tsx | https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/website/components/cmdk/linear.tsx | MIT https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/LICENSE.md
+cmdk-framer | Component picker with live preview | Paco Coursey | https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/website/components/cmdk/framer.tsx | https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/website/components/cmdk/framer.tsx | MIT https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/LICENSE.md
+liveline-crosshair | Interactive line chart with crosshair | Benji Taylor | https://benji.org/liveline | https://github.com/benjitaylor/liveline/blob/069899598a11e00094ea1eb6b838404825f828be/src/draw/crosshair.ts | MIT https://github.com/benjitaylor/liveline/blob/069899598a11e00094ea1eb6b838404825f828be/LICENSE
+sonner-stack | Toast stack on hover | Emil Kowalski | https://sonner.emilkowal.ski/ | https://github.com/emilkowalski/sonner/blob/54696217303eb4ba3b14ff6abd9aa7d69e3a38ec/src/index.tsx | MIT https://github.com/emilkowalski/sonner/blob/54696217303eb4ba3b14ff6abd9aa7d69e3a38ec/LICENSE.md
+tablecn-sort-menu | Multi-column sort dropdown | Sadman Sakib | https://tablecn.com/ | https://github.com/sadmann7/tablecn/blob/feba9243cb9360a9f9f641033fbc674556856657/src/registry/bases/radix/components/data-table/data-table-sort-menu.tsx | MIT https://github.com/sadmann7/tablecn/blob/feba9243cb9360a9f9f641033fbc674556856657/LICENSE.md
+tablecn-faceted-filter | Table status filter dropdown | Sadman Sakib | https://tablecn.com/ | https://github.com/sadmann7/tablecn/blob/feba9243cb9360a9f9f641033fbc674556856657/src/registry/bases/radix/components/data-table/data-table-faceted-filter.tsx | MIT https://github.com/sadmann7/tablecn/blob/feba9243cb9360a9f9f641033fbc674556856657/LICENSE.md
+shadcn-07 | Workspace switcher in a sidebar | shadcn | https://ui.shadcn.com/view/new-york-v4/sidebar-07 | https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/new-york-v4/blocks/sidebar-07/page.tsx | MIT https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/LICENSE.md
+shadcn-12 | Calendar sidebar with account menu | shadcn | https://ui.shadcn.com/view/new-york-v4/sidebar-12 | https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/new-york-v4/blocks/sidebar-12/page.tsx | MIT https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/LICENSE.md

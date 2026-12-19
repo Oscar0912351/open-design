@@ -2,22 +2,115 @@
 name: Open Design
 description: English reference library, MCP setup and access console.
 colors:
-  ink: "#17181b"
-  muted: "#60636b"
-  line: "#e3e4e7"
-  accent: "#2754ea"
-  paper: "#fcfcfb"
-  white: "white"
-  primary-hover: "#35363a"
-  button-hover: "#f0f2f6"
-  frame: "#edeff1"
-  frame-hover: "#e4e7ec"
-  client-selected: "#f3f6ff"
-  snippet: "#ebedf2"
-  good: "#10704d"
-  bad: "#af3026"
-  console-current: "#1949cf"
-  console-current-bg: "#eaf0ff"
+  ink:
+    light: "#17181b"
+    dark: "#f4f1e9"
+  muted:
+    light: "#60636b"
+    dark: "#aaa79f"
+  line:
+    light: "#e3e4e7"
+    dark: "#3a3935"
+  accent:
+    light: "#2754ea"
+    dark: "#8fa9ff"
+  paper:
+    light: "#fcfcfb"
+    dark: "#151514"
+  on-accent:
+    light: "white"
+    dark: "#0d1324"
+  surface:
+    light: "white"
+    dark: "#1d1d1b"
+  surface-raised:
+    light: "white"
+    dark: "#242422"
+  control-hover:
+    light: "#f0f2f6"
+    dark: "#2a2a27"
+  primary-hover:
+    light: "#35363a"
+    dark: "#ffffff"
+  frame:
+    light: "#edeff1"
+    dark: "#232321"
+  frame-hover:
+    light: "#e4e7ec"
+    dark: "#2c2b28"
+  compare-stage:
+    light: "#0d0e10"
+    dark: "#0d0e10"
+  client-selected:
+    light: "#f3f6ff"
+    dark: "#1b2b57"
+  client-hover-border:
+    light: "#93aafc"
+    dark: "#8fa9ff"
+  snippet:
+    light: "#ebedf2"
+    dark: "#242422"
+  snippet-setup:
+    light: "#f5f5f4"
+    dark: "#242422"
+  created-bg:
+    light: "#f2f5fc"
+    dark: "#1b2b57"
+  info-bg:
+    light: "#edf2ff"
+    dark: "#1b2b57"
+  good:
+    light: "#10704d"
+    dark: "#69d1a4"
+  bad:
+    light: "#af3026"
+    dark: "#ff8d84"
+  success-bg:
+    light: "#edf8f3"
+    dark: "#15382d"
+  error-bg:
+    light: "#fff0ee"
+    dark: "#4a211f"
+  console-current:
+    light: "#1949cf"
+    dark: "#a9bcff"
+  console-current-bg:
+    light: "#eaf0ff"
+    dark: "#1b2b57"
+  selection-bg:
+    light: "#cbdbff"
+    dark: "#3659b8"
+  selection-text:
+    light: "#101e4b"
+    dark: "#f4f7ff"
+  backdrop:
+    light: "#121722a8"
+    dark: "#05070acc"
+  scroll-thumb:
+    light: "#aaa"
+    dark: "#626874"
+  input-border:
+    light: "#afb4bf"
+    dark: "#4a4944"
+  table-head:
+    light: "#f6f6f6"
+    dark: "#242422"
+  subtle-hover:
+    light: "#efefee"
+    dark: "#2a2a27"
+  week-grid:
+    light: "#6975931a"
+    dark: "#a8b2c733"
+  swatch-border:
+    light: "#0001"
+    dark: "#ffffff26"
+shadows:
+  image-shadow:
+    light: "0 5px 14px #20252c12"
+    dark: "0 8px 22px #00000066"
+  tray-shadow:
+    light: "0 5px 32px #1112"
+    dark: "0 8px 34px #00000099"
 typography:
   body:
     fontFamily: "DM Sans Variable, sans-serif"
@@ -64,24 +157,24 @@ spacing:
   directions: "20px"
 components:
   btn:
-    backgroundColor: "{colors.white}"
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     typography: "{typography.control}"
     rounded: "{rounded.btn}"
     padding: "0 19px"
   btn-hover:
-    backgroundColor: "{colors.button-hover}"
+    backgroundColor: "{colors.control-hover}"
     textColor: "{colors.accent}"
   btn-primary:
     backgroundColor: "{colors.ink}"
-    textColor: "{colors.white}"
+    textColor: "{colors.paper}"
     rounded: "{rounded.btn}"
   btn-primary-hover:
     backgroundColor: "{colors.primary-hover}"
-    textColor: "{colors.white}"
+    textColor: "{colors.paper}"
   tab-pressed:
     backgroundColor: "{colors.ink}"
-    textColor: "{colors.white}"
+    textColor: "{colors.paper}"
     rounded: "{rounded.tab}"
     padding: "9px 15px"
   frame:
@@ -90,7 +183,7 @@ components:
   frame-hover:
     backgroundColor: "{colors.frame-hover}"
   setup-panel:
-    backgroundColor: "{colors.white}"
+    backgroundColor: "{colors.surface}"
     rounded: "{rounded.setup-panel}"
     padding: "33px"
   client-selected:
@@ -110,23 +203,37 @@ components:
 [Main](web/main.tsx) loads the fonts and [shared stylesheet](web/style.css). [Landing](web/Landing.tsx), [Connect](web/Connect.tsx) and [Console](web/Console.tsx) reuse these rules. Console adds [console.css](web/console.css). The marketing photograph is confined to the sign-in artwork in the inspected screens.
 
 **Key Characteristics:**
-- Warm off-white paper, dark text and blue interactive details.
+- Warm off-white paper, dark text and blue interactive details in light; warm charcoal, ivory text and lighter blue details in dark.
 - Large, tightly spaced variable sans headings with italic serif emphasis.
-- Image grids with captions outside the frame and a fixed comparison tray.
+- Image grids with captions outside the frame and a fixed comparison tray. Reference imagery keeps its original color and contrast in both appearances.
 
 ## Colors
 
-The root defines five custom properties. Other colors in the frontmatter are named after the selectors where literal values occur.
+[web/style.css](web/style.css) owns one semantic token set. `:root` defines the light values with `color-scheme: light`; `:root[data-theme="dark"]` reassigns the same roles with `color-scheme: dark`. The frontmatter records both values for each role. Dark mode is therefore a reassignment of meaning, not a collection of component-specific overrides.
 
 ### Primary
 
-- **Ink** fills main actions and pressed tabs. **Accent** marks the brand, current header link, keyboard outline, caret, checked client and saved icon. Ordinary enabled links and buttons turn blue on hover unless a variant overrides them.
-- **Console current** uses its own darker blue on a pale blue fill. **Good** and **bad** mark setup and console feedback. Sign-in errors share bad.
+- **Ink** is primary text and the monochrome fill of main actions and pressed tabs. Those actions use **paper** for text, so the inverted relationship survives in both appearances.
+- **Accent** marks the brand, current header link, keyboard outline, caret, checked client and saved icon. It moves from `#2754ea` in light to `#8fa9ff` in dark. Ordinary enabled links and buttons turn blue on hover unless a variant overrides them.
+- **On-accent** is reserved for text or icons placed directly on an accent fill. It is white in light and `#0d1324` in dark; the console identity initial uses it.
+- **Console current** uses its own blue on a blue fill. **Good** and **bad** mark setup and console feedback, with `success-bg` and `error-bg` carrying ledger pills. Sign-in errors share bad.
 
 ### Neutral
 
-- **Paper** fills the page. White fills controls, setup and tray. **Line** divides groups and outlines controls. **Muted** carries descriptions, credit lines and counts.
-- **Frame** surrounds images and darkens on tile hover. Comparison of individual elements uses `#0d0e10`. Text selection uses `#101e4b` on `#cbdbff`.
+- **Paper** fills the page. **Surface** fills controls, cards, inputs and setup panels. **Surface-raised** fills dialogs and the floating comparison tray. **Line** divides groups and outlines controls. **Muted** carries descriptions, credit lines and counts.
+- **Frame** surrounds images and lifts slightly on tile hover. Comparison of individual elements uses the intentionally dark **compare-stage** in both appearances. Text selection uses the paired `selection-bg` and `selection-text` tokens.
+- Dark neutral values stay warm: paper `#151514`, surface `#1d1d1b`, raised surface `#242422` and line `#3a3935`. Hover states lift dark surfaces rather than flattening them with light-mode gray.
+
+## Theming
+
+**Appearance** is the stored user preference; **theme** is the resolved light or dark mode. `localStorage` key `od-appearance` accepts `system`, `light` and `dark`, with `system` as the default and fallback.
+
+- A small inline bootstrap in [index.html](web/index.html) reads the key before React loads, resolves the system media query and sets both `data-appearance` and `data-theme` on `<html>`. This prevents a first-paint flash and gives CSS a resolved `data-theme` selector.
+- [theme.ts](web/theme.ts) validates stored values, resolves `prefers-color-scheme`, applies the attributes and tolerates unavailable storage. A failed write still applies the choice in the current tab.
+- [main.tsx](web/main.tsx) keeps the preference in React state. While appearance is `system`, a media listener reapplies the resolved theme when the operating system changes. Manual light or dark choices ignore later operating-system changes. A `storage` listener synchronizes open tabs.
+- Choosing an appearance adds `theme-animating` for roughly 260ms. The shared stylesheet transitions color, background, border, outline and shadow only when reduced motion is not requested; reduced motion removes transitions.
+- `color-scheme` follows the resolved theme so native scrollbars, form controls, selection carets and other browser chrome use the correct light or dark behavior.
+- The header control is named **Appearance** and exposes System, Light and Dark with icons and pressed states. It is intentionally separate from the library's **Theme** filter, which describes a reference work's own light, dark or mixed aesthetic.
 
 ## Typography
 
@@ -149,13 +256,14 @@ The root defines five custom properties. Other colors in the frontmatter are nam
 
 ## Elevation & Depth
 
-Most separation comes from strokes, whitespace and background changes. The native modal locks body scroll and dims the page with `#121722a8`.
+Most separation comes from strokes, whitespace and background changes. The native modal locks body scroll, uses `surface-raised` and dims the page with `backdrop`: `#121722a8` in light and `#05070acc` in dark.
 
 **Shadow Vocabulary**
 
-- Frame images start with `0 5px 14px #20252c12`. A later rule clears this on non-website tile images.
-- The comparison tray floats 20px above the bottom with `0 5px 32px #1112`. A checked radio label gains `inset 0 0 0 1px` in the current color.
-- Shared controls transition color and background over .18s. Tabs opt out. Direction entries animate over .32s only with no motion preference. Reduced motion removes transitions.
+- Frame images use `image-shadow`: `0 5px 14px #20252c12` in light and `0 8px 22px #00000066` in dark. A later rule clears this on non-website tile images.
+- The comparison tray floats 20px above the bottom on `surface-raised` with `tray-shadow`: `0 5px 32px #1112` in light and `0 8px 34px #00000099` in dark. A checked radio label gains `inset 0 0 0 1px` in the current color.
+- Dark mode uses deeper black shadows because low-contrast dark surfaces need separation, while light mode keeps shadows pale and editorial. Hover colors are tokens rather than fixed lightening or darkening.
+- Shared controls transition color and background over .18s. Tabs opt out. Direction entries animate over .32s only with no motion preference. Appearance changes use the short `theme-animating` transition. Reduced motion removes transitions.
 
 ## Shapes
 
@@ -165,21 +273,27 @@ Radii are literal per selector. Header and snippet buttons share 10px, standard 
 
 [Shared React components](web/shared.tsx) provide the modal, preview, clipboard controls, snippets and client chooser. Library composition lives in [main.tsx](web/main.tsx).
 
-- **Navigation and buttons.** The current header link uses `aria-current="page"`. Buttons have a 1px line border, 46px minimum height and 10px internal gap. The header minimum is 40px, landing action minimum 48px. SVGs default to 18px with 1.8 stroke. Disabled opacity is .48. Global visible focus uses a 3px accent outline offset 4px.
+- **Navigation and buttons.** The current header link uses `aria-current="page"`. Buttons have a 1px line border, 46px minimum height and 10px internal gap. The header minimum is 40px, landing action minimum 48px. SVGs default to 18px with 1.8 stroke. Disabled opacity is .48. Global visible focus uses a 3px accent outline offset 4px. Primary buttons and pressed tabs use ink fills with paper text in both appearances.
+- **Appearance control.** The global header ends in a compact segmented control with a pill-shaped surface container and three 30px circular icon buttons. Pressed uses the same ink/paper inversion as primary actions. English accessible labels are `Appearance`, `System`, `Light` and `Dark`.
 - **Search and filters.** Scope uses a 2px current-color underline for pressed choices. Kind tabs use filled pressed states and wrap with 6px gaps. At 760px and below they use 13px text and 8px 11px padding. Search labels and selects are 48px high with 0 16px padding. Focus moves to the label border. At 570px padding becomes 0 10px and the input text grows to 16px.
-- **Preview.** A 1.55 aspect frame clips the image. Website and interface tiles both use `.website`, with top-aligned full-width images. Element tiles remove the default 6% padding and contain the entire image. Hover outlines the tile in 2px accent offset 3px. The title row follows after 8px. Library credits show the owner or fall back to source title. Loading shows a status and failed images expose “Image unavailable. Retry”.
-- **Selection and inspection.** Saved icons fill blue. The tray appears after one selection, enables comparison at two and caps it at three. Dialog uses `min(94%, 920px)` width, 90dvh maximum height and 26px section padding, reduced to 16px at 760px. Folder and console dialogs cap at 520px and 480px respectively. Escape, backdrop and close button dismiss. Reading mode scrolls the full image. Empty results distinguish saved items from unmatched filters.
-- **ClientSelect.** Setup and console Preferences reuse labeled radios with a 10px gap in three columns. Two columns apply up to 560px and from 781px through 940px. Hover uses `#93aafc` borders. Focus outlines the label. Checked uses the client-selected role. Preferences reports success or storage failure in a status region.
-- **Snippet and CopyButton.** Captions separate label and action with a line. Preformatted content uses 14px 16px padding. Code scrolls horizontally. Setup overrides the snippet background with `#f5f5f4`. The copy action shows a check or manual-copy message for 2400ms. Icon-only feedback is announced through a hidden status.
+- **Preview.** A 1.55 aspect frame clips the image. Website and interface tiles both use `.website`, with top-aligned full-width images. Element tiles remove the default 6% padding and contain the entire image. Hover outlines the tile in 2px accent offset 3px. The title row follows after 8px. Library credits show the owner or fall back to source title. Loading shows a status and failed images expose “Image unavailable. Retry”. Reference images, motion frames, page context and palette swatches are never inverted or recolored by the shell theme.
+- **Selection and inspection.** Saved icons fill blue. The tray appears after one selection, enables comparison at two and caps it at three. Dialog uses `min(94%, 920px)` width, 90dvh maximum height, `surface-raised` and 26px section padding, reduced to 16px at 760px. Folder and console dialogs cap at 520px and 480px respectively. Escape, backdrop and close button dismiss. Reading mode scrolls the full image. Empty results distinguish saved items from unmatched filters.
+- **ClientSelect.** Setup and console Preferences reuse labeled radios with a 10px gap in three columns. Two columns apply up to 560px and from 781px through 940px. Hover uses `client-hover-border`. Focus outlines the label. Checked uses the client-selected role. Preferences reports success or storage failure in a status region. Only monochrome client or provider logos shown as images may invert in dark; reference artwork may not.
+- **Snippet and CopyButton.** Captions separate label and action with a line. Preformatted content uses 14px 16px padding and `snippet`. Code scrolls horizontally. Setup overrides the snippet background with `snippet-setup`. The copy action shows a check or manual-copy message for 2400ms. Icon-only feedback is announced through a hidden status.
+- **Console and auth.** Console cards, tables, inputs, key rows, sidebar states, feedback pills and usage gridlines use semantic tokens. The identity initial sits on accent and therefore uses `on-accent`. The auth photograph keeps its white serif and white mark in both appearances; dark uses a heavier photographic overlay for readability without filtering the image itself.
 
 ## Do's and Don'ts
 
 ### Do:
 
 - **Do** preserve source and maker context and distinguish original images, page context and ordered motion frames.
+- **Do** keep reference images, motion frames, page context and palette swatches at their original color and contrast in both appearances.
+- **Do** use the semantic shell tokens and check light and dark together before introducing a new color role.
 - **Do** follow “Brug engelsk på forsiden, i biblioteket, arkivet, opsætningen, login og konsollen.” The document language is English. No mixed Danish and English interface strings were found in the reviewed TSX.
 
 ### Don't:
 
 - **Don't** treat a sampled reference's colors, tags or type choices as Open Design shell tokens.
 - **Don't** infer reuse permission from an item's format or treat local archive entries as part of the agent library.
+- **Don't** invert, darken or tint reference imagery so it matches the shell. The narrow exception is monochrome client or provider UI logos that are illegible as black images on charcoal.
+- **Don't** turn dark mode into a generic blue-black dashboard, and don't confuse the shell's Appearance control with the library's Theme filter.

@@ -1,6 +1,6 @@
 {
- "catalogVersion": "curated-v8",
- "generatedAt": "2026-12-18T22:55:32.219Z",
+ "catalogVersion": "curated-v10",
+ "generatedAt": "2026-12-19T00:28:41.599Z",
  "items": [
   {
    "id": "lp-tryminmin-com",
@@ -216901,7 +216901,7 @@
   },
   {
    "id": "lp-sweetgreen-com",
-   "revision": 1,
+   "revision": 2,
    "kind": "website",
    "title": "sweetgreen / Landing page",
    "viewport": "desktop",
@@ -216913,7 +216913,9 @@
     "landing-page",
     "full-page",
     "sweetgreen",
-    "dedly sites"
+    "dedly sites",
+    "restaurant",
+    "menu"
    ],
    "usage": "inspiration",
    "source": {
@@ -220757,6 +220759,1583 @@
    "similar": [
     "site-linear-cta"
    ]
+  },
+  {
+   "id": "lp-sweetgreen-com-menu",
+   "revision": 1,
+   "kind": "section",
+   "title": "sweetgreen / Restaurant menu with category tabs",
+   "viewport": "desktop",
+   "width": 1080,
+   "height": 705,
+   "alt": "sweetgreen / Restaurant menu with category tabs. A dot marks the active category. Each dish keeps ingredients and allergens beside its own order link, even when the descriptions wrap.",
+   "tags": [
+    "section",
+    "restaurant",
+    "menu",
+    "food",
+    "tabs",
+    "order"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-sweetgreen-com",
+    "title": "sweetgreen · via Dedly Sites",
+    "origin": "https://www.sweetgreen.com/",
+    "owner": "sweetgreen",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-sweetgreen-com-menu.webp",
+   "pageId": "lp-sweetgreen-com",
+   "contextPath": "library/lp/lp-sweetgreen-com.avif",
+   "contextRect": {
+    "x": 0,
+    "y": 720,
+    "width": 1080,
+    "height": 705
+   },
+   "selection": "featured",
+   "observation": "A dot marks the active category. Each dish keeps ingredients and allergens beside its own order link, even when the descriptions wrap.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#F2F2E7",
+     "#D5D6D2",
+     "#CCC7B6",
+     "#B6B5AC",
+     "#AEA696"
+    ],
+    "summary": "Restaurant menu with category tabs.",
+    "traits": [
+     "serif-type",
+     "photography"
+    ]
+   }
+  },
+  {
+   "id": "lp-bose-com-home-swatches",
+   "revision": 1,
+   "kind": "card",
+   "title": "Bose / Product cards with color swatches",
+   "viewport": "desktop",
+   "width": 1080,
+   "height": 550,
+   "alt": "Bose / Product cards with color swatches. A ring distinguishes the selected finish from nearby colors. Reserve a common price baseline across products with different badge and title lengths.",
+   "tags": [
+    "card",
+    "ecommerce",
+    "product",
+    "swatches",
+    "color",
+    "price",
+    "rating"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-bose-com-home",
+    "title": "Bose · via Dedly Sites",
+    "origin": "https://www.bose.com/home",
+    "owner": "Bose",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-bose-com-home-swatches.webp",
+   "pageId": "lp-bose-com-home",
+   "contextPath": "library/lp/lp-bose-com-home.avif",
+   "contextRect": {
+    "x": 0,
+    "y": 765,
+    "width": 1080,
+    "height": 550
+   },
+   "selection": "featured",
+   "observation": "A ring distinguishes the selected finish from nearby colors. Reserve a common price baseline across products with different badge and title lengths.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FAF9F8",
+     "#D3D2D0",
+     "#B2B1B1",
+     "#2E2D2D",
+     "#B0AC89"
+    ],
+    "summary": "Product cards with color swatches.",
+    "traits": [
+     "minimal",
+     "grid"
+    ]
+   }
+  },
+  {
+   "id": "lp-reclaim-ai-schedule",
+   "revision": 1,
+   "kind": "calendar",
+   "title": "Reclaim / Weekly schedule with conflict inspector",
+   "viewport": "desktop",
+   "width": 934,
+   "height": 564,
+   "alt": "Reclaim / Weekly schedule with conflict inspector. Use pale blocks for lunch and saturated blocks for focus time. The side panel explains a meeting conflict without hiding the time grid.",
+   "tags": [
+    "calendar",
+    "week",
+    "scheduling",
+    "time-blocking",
+    "conflict",
+    "sidebar"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-reclaim-ai",
+    "title": "Reclaim · via Dedly Sites",
+    "origin": "https://reclaim.ai/",
+    "owner": "Reclaim",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-reclaim-ai-schedule.webp",
+   "pageId": "lp-reclaim-ai",
+   "contextPath": "library/lp/lp-reclaim-ai.avif",
+   "contextRect": {
+    "x": 74,
+    "y": 450,
+    "width": 934,
+    "height": 564
+   },
+   "selection": "featured",
+   "observation": "Use pale blocks for lunch and saturated blocks for focus time. The side panel explains a meeting conflict without hiding the time grid.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#F8F8F9",
+     "#79C07A",
+     "#D7EFD9",
+     "#C6CDF8",
+     "#7D89F7"
+    ],
+    "summary": "Weekly schedule with conflict inspector.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "lp-functionhealth-com-comparison",
+   "revision": 1,
+   "kind": "table",
+   "title": "Function Health / Health plan comparison table",
+   "viewport": "desktop",
+   "width": 910,
+   "height": 1190,
+   "alt": "Function Health / Health plan comparison table. Extend the highlighted column past both ends of the table. Thin horizontal rules carry the eye from long test names to the two compact answers.",
+   "tags": [
+    "table",
+    "health",
+    "comparison",
+    "benefits"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-functionhealth-com",
+    "title": "Function Health · via Dedly Sites",
+    "origin": "https://www.functionhealth.com/",
+    "owner": "Function Health",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-functionhealth-com-comparison.webp",
+   "pageId": "lp-functionhealth-com",
+   "contextPath": "library/lp/lp-functionhealth-com.avif",
+   "contextRect": {
+    "x": 85,
+    "y": 6140,
+    "width": 910,
+    "height": 1190
+   },
+   "selection": "featured",
+   "observation": "Extend the highlighted column past both ends of the table. Thin horizontal rules carry the eye from long test names to the two compact answers.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#F9F3E7",
+     "#B05B36",
+     "#F0E8DB",
+     "#BA6F4F",
+     "#C4886C"
+    ],
+    "summary": "Health plan comparison table.",
+    "traits": [
+     "serif-type"
+    ]
+   }
+  },
+  {
+   "id": "lp-wise-com-rates",
+   "revision": 1,
+   "kind": "form",
+   "title": "Wise / Exchange rate comparison",
+   "viewport": "desktop",
+   "width": 874,
+   "height": 398,
+   "alt": "Wise / Exchange rate comparison. Align the amount and two currency selectors above the results. Keep recipient amounts flush right so the difference stays visible when provider names vary.",
+   "tags": [
+    "form",
+    "currency",
+    "exchange",
+    "calculator",
+    "comparison",
+    "fintech"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-wise-com",
+    "title": "Wise · via Dedly Sites",
+    "origin": "https://wise.com/",
+    "owner": "Wise",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-wise-com-rates.webp",
+   "pageId": "lp-wise-com",
+   "contextPath": "library/lp/lp-wise-com.avif",
+   "contextRect": {
+    "x": 103,
+    "y": 986,
+    "width": 874,
+    "height": 398
+   },
+   "selection": "featured",
+   "observation": "Align the amount and two currency selectors above the results. Keep recipient amounts flush right so the difference stays visible when provider names vary.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FAFAF9",
+     "#9EE76F",
+     "#A1E673",
+     "#CCEFB5",
+     "#BAE998"
+    ],
+    "summary": "Exchange rate comparison.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "lp-heptabase-com-database",
+   "revision": 1,
+   "kind": "table",
+   "title": "Heptabase / Nested tags and database filters",
+   "viewport": "desktop",
+   "width": 916,
+   "height": 544,
+   "alt": "Heptabase / Nested tags and database filters. Keep the nested taxonomy in a narrow rail and line up state labels within columns. Repeated colors reveal exceptions down the table.",
+   "tags": [
+    "table",
+    "database",
+    "sidebar",
+    "filters",
+    "tags",
+    "knowledge"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-heptabase-com",
+    "title": "Heptabase · via Dedly Sites",
+    "origin": "https://heptabase.com/",
+    "owner": "Heptabase",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-heptabase-com-database.webp",
+   "pageId": "lp-heptabase-com",
+   "contextPath": "library/lp/lp-heptabase-com.avif",
+   "contextRect": {
+    "x": 82,
+    "y": 2295,
+    "width": 916,
+    "height": 544
+   },
+   "selection": "featured",
+   "observation": "Keep the nested taxonomy in a narrow rail and line up state labels within columns. Repeated colors reveal exceptions down the table.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FBFCFB",
+     "#D1D1D0",
+     "#B6B7B2",
+     "#C7BAAC",
+     "#D1E8F2"
+    ],
+    "summary": "Nested tags and database filters.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "lp-monetamac-com-results",
+   "revision": 1,
+   "kind": "section",
+   "title": "Moneta / Launch metrics and milestones",
+   "viewport": "desktop",
+   "width": 896,
+   "height": 564,
+   "alt": "Moneta / Launch metrics and milestones. Two large figures establish scale. Smaller dated milestones share a single inset strip so readers can distinguish a launch timeline from cumulative results.",
+   "tags": [
+    "section",
+    "metrics",
+    "statistics",
+    "launch",
+    "typography"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-monetamac-com",
+    "title": "Moneta · via A1 Gallery",
+    "origin": "https://monetamac.com/",
+    "owner": "Moneta",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-monetamac-com-results.webp",
+   "pageId": "lp-monetamac-com",
+   "contextPath": "library/lp/lp-monetamac-com.avif",
+   "contextRect": {
+    "x": 91,
+    "y": 5830,
+    "width": 896,
+    "height": 564
+   },
+   "selection": "featured",
+   "observation": "Two large figures establish scale. Smaller dated milestones share a single inset strip so readers can distinguish a launch timeline from cumulative results.",
+   "design": {
+    "theme": "dark",
+    "palette": [
+     "#121212",
+     "#2F302E",
+     "#4C4C4C",
+     "#6E6E6D",
+     "#8D8D8D"
+    ],
+    "summary": "Launch metrics and milestones.",
+    "traits": [
+     "serif-type",
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "lp-alisoneroman-com-recipes",
+   "revision": 1,
+   "kind": "gallery",
+   "title": "Alison Roman / Recipe index with bookmarks",
+   "viewport": "desktop",
+   "width": 1080,
+   "height": 700,
+   "alt": "Alison Roman / Recipe index with bookmarks. Pin the bookmark to the same corner of every image. Vary title length below a fixed portrait crop and leave the next action on its own centered line.",
+   "tags": [
+    "gallery",
+    "recipes",
+    "grid",
+    "bookmarks",
+    "food",
+    "editorial"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-alisoneroman-com",
+    "title": "Alison Roman · via Dedly Sites",
+    "origin": "https://www.alisoneroman.com/",
+    "owner": "Alison Roman",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-alisoneroman-com-recipes.webp",
+   "pageId": "lp-alisoneroman-com",
+   "contextPath": "library/lp/lp-alisoneroman-com.avif",
+   "contextRect": {
+    "x": 0,
+    "y": 1540,
+    "width": 1080,
+    "height": 700
+   },
+   "selection": "featured",
+   "observation": "Pin the bookmark to the same corner of every image. Vary title length below a fixed portrait crop and leave the next action on its own centered line.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FDF8EC",
+     "#D9D4CC",
+     "#2D150D",
+     "#4B3530",
+     "#EAE4D8"
+    ],
+    "summary": "Recipe index with bookmarks.",
+    "traits": [
+     "serif-type",
+     "photography"
+    ]
+   }
+  },
+  {
+   "id": "lp-alisoneroman-com-categories",
+   "revision": 1,
+   "kind": "navigation",
+   "title": "Alison Roman / Editorial category index",
+   "viewport": "desktop",
+   "width": 1080,
+   "height": 1780,
+   "alt": "Alison Roman / Editorial category index. Let the link text set the width of each line. A short divider and small repeated caption reset the rhythm between food categories and other reading.",
+   "tags": [
+    "navigation",
+    "categories",
+    "editorial",
+    "typography",
+    "index"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-alisoneroman-com",
+    "title": "Alison Roman · via Dedly Sites",
+    "origin": "https://www.alisoneroman.com/",
+    "owner": "Alison Roman",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-alisoneroman-com-categories.webp",
+   "pageId": "lp-alisoneroman-com",
+   "contextPath": "library/lp/lp-alisoneroman-com.avif",
+   "contextRect": {
+    "x": 0,
+    "y": 2278,
+    "width": 1080,
+    "height": 1780
+   },
+   "selection": "featured",
+   "observation": "Let the link text set the width of each line. A short divider and small repeated caption reset the rhythm between food categories and other reading.",
+   "design": {
+    "theme": "dark",
+    "palette": [
+     "#837A05",
+     "#97902E",
+     "#B8B26C",
+     "#CCC790",
+     "#F0EDD1"
+    ],
+    "summary": "Editorial category index.",
+    "traits": [
+     "serif-type",
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "lp-getfernand-com-rules",
+   "revision": 1,
+   "kind": "workflow",
+   "title": "Fernand / Support automation rule builder",
+   "viewport": "desktop",
+   "width": 470,
+   "height": 390,
+   "alt": "Fernand / Support automation rule builder. Indent the conditions under When. Restart at the left margin for Then and align the action field with the conditions so the logic reads vertically.",
+   "tags": [
+    "workflow",
+    "automation",
+    "conditions",
+    "rules",
+    "select"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-getfernand-com",
+    "title": "Fernand · via Saaspo",
+    "origin": "https://getfernand.com/",
+    "owner": "Fernand",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-getfernand-com-rules.webp",
+   "pageId": "lp-getfernand-com",
+   "contextPath": "library/lp/lp-getfernand-com.avif",
+   "contextRect": {
+    "x": 42,
+    "y": 4646,
+    "width": 470,
+    "height": 390
+   },
+   "selection": "featured",
+   "observation": "Indent the conditions under When. Restart at the left margin for Then and align the action field with the conditions so the logic reads vertically.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FBFBFD",
+     "#D1D1D2",
+     "#B7B7B8",
+     "#DEDDE2",
+     "#B7B5C7"
+    ],
+    "summary": "Support automation rule builder.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "lp-getfernand-com-customer",
+   "revision": 1,
+   "kind": "card",
+   "title": "Fernand / Customer account inspector",
+   "viewport": "desktop",
+   "width": 333,
+   "height": 344,
+   "alt": "Fernand / Customer account inspector. Separate identity, account facts and domains with faint rules. Align the values to the right and place actions directly beneath the last domain.",
+   "tags": [
+    "card",
+    "customer",
+    "support",
+    "account",
+    "status",
+    "inspector",
+    "billing"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-getfernand-com",
+    "title": "Fernand · via Saaspo",
+    "origin": "https://getfernand.com/",
+    "owner": "Fernand",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-getfernand-com-customer.webp",
+   "pageId": "lp-getfernand-com",
+   "contextPath": "library/lp/lp-getfernand-com.avif",
+   "contextRect": {
+    "x": 710,
+    "y": 4064,
+    "width": 333,
+    "height": 344
+   },
+   "selection": "featured",
+   "observation": "Separate identity, account facts and domains with faint rules. Align the values to the right and place actions directly beneath the last domain.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FCFCFD",
+     "#CFCFD1",
+     "#B1B1B3",
+     "#D9F0FB",
+     "#EAD1D1"
+    ],
+    "summary": "Customer account inspector.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "lp-workos-com-authkit-signin",
+   "revision": 1,
+   "kind": "form",
+   "title": "WorkOS / Email and social sign-in",
+   "viewport": "desktop",
+   "width": 262,
+   "height": 338,
+   "alt": "WorkOS / Email and social sign-in. Put the email field directly above the filled action. A centered divider introduces two equally weighted provider buttons before the registration link.",
+   "tags": [
+    "form",
+    "login",
+    "sign-in",
+    "email",
+    "authentication",
+    "social",
+    "sso"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-workos-com-authkit",
+    "title": "WorkOS · via Dedly Sites",
+    "origin": "https://workos.com/authkit",
+    "owner": "WorkOS",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-workos-com-authkit-signin.webp",
+   "pageId": "lp-workos-com-authkit",
+   "contextPath": "library/lp/lp-workos-com-authkit.avif",
+   "contextRect": {
+    "x": 616,
+    "y": 2026,
+    "width": 262,
+    "height": 338
+   },
+   "selection": "featured",
+   "observation": "Put the email field directly above the filled action. A centered divider introduces two equally weighted provider buttons before the registration link.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FCFCFD",
+     "#121212",
+     "#CFCFD0",
+     "#8E8F8F",
+     "#B0B0B1"
+    ],
+    "summary": "Email and social sign-in.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "lp-basedash-com-retention",
+   "revision": 1,
+   "kind": "chart",
+   "title": "Basedash / Grouped retention bars",
+   "viewport": "desktop",
+   "width": 440,
+   "height": 368,
+   "alt": "Basedash / Grouped retention bars. Repeat the same series order in every quarter. Place a short interpretation above the plot and keep the legend next to the chart title.",
+   "tags": [
+    "chart",
+    "analytics",
+    "retention",
+    "bar",
+    "grouped",
+    "segments"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-basedash-com",
+    "title": "Basedash · via Dedly Sites",
+    "origin": "https://www.basedash.com/",
+    "owner": "Basedash",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-basedash-com-retention.webp",
+   "pageId": "lp-basedash-com",
+   "contextPath": "library/lp/lp-basedash-com.avif",
+   "contextRect": {
+    "x": 530,
+    "y": 1310,
+    "width": 440,
+    "height": 368
+   },
+   "selection": "featured",
+   "observation": "Repeat the same series order in every quarter. Place a short interpretation above the plot and keep the legend next to the chart title.",
+   "design": {
+    "theme": "dark",
+    "palette": [
+     "#09090B",
+     "#4879F0",
+     "#2FA76B",
+     "#0D84FC",
+     "#2F2E30"
+    ],
+    "summary": "Grouped retention bars.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "lp-bevel-health-biomarkers",
+   "revision": 1,
+   "kind": "chart",
+   "title": "Bevel / Mobile health indicators",
+   "viewport": "mobile",
+   "width": 284,
+   "height": 548,
+   "alt": "Bevel / Mobile health indicators. Use a ring for each group and a horizontal range for each measurement. Values share a right edge while small markers locate them on their individual scales.",
+   "tags": [
+    "chart",
+    "mobile",
+    "health",
+    "biomarkers",
+    "range",
+    "indicators",
+    "sleep",
+    "activity"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-bevel-health",
+    "title": "Bevel · via Dedly Sites",
+    "origin": "https://www.bevel.health/",
+    "owner": "Bevel",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-bevel-health-biomarkers.webp",
+   "pageId": "lp-bevel-health",
+   "contextPath": "library/lp/lp-bevel-health.avif",
+   "contextRect": {
+    "x": 662,
+    "y": 6358,
+    "width": 284,
+    "height": 548
+   },
+   "selection": "featured",
+   "observation": "Use a ring for each group and a horizontal range for each measurement. Values share a right edge while small markers locate them on their individual scales.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FDFEFE",
+     "#0A0A0B",
+     "#D1D1D3",
+     "#AEAFB1",
+     "#8E9195"
+    ],
+    "summary": "Mobile health indicators.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "lp-flatfile-com-assistant",
+   "revision": 1,
+   "kind": "ai",
+   "title": "Flatfile / Assistant with inline change summary",
+   "viewport": "desktop",
+   "width": 332,
+   "height": 368,
+   "alt": "Flatfile / Assistant with inline change summary. Place the completed action between request and reply. The small green status line leaves the changed field values and follow-up question easy to scan.",
+   "tags": [
+    "ai",
+    "assistant",
+    "chat",
+    "change",
+    "summary",
+    "composer"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-flatfile-com",
+    "title": "Flatfile · via Dedly Sites",
+    "origin": "https://flatfile.com/",
+    "owner": "Flatfile",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-flatfile-com-assistant.webp",
+   "pageId": "lp-flatfile-com",
+   "contextPath": "library/lp/lp-flatfile-com.avif",
+   "contextRect": {
+    "x": 580,
+    "y": 5238,
+    "width": 332,
+    "height": 368
+   },
+   "selection": "featured",
+   "observation": "Place the completed action between request and reply. The small green status line leaves the changed field values and follow-up question easy to scan.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FBFBFB",
+     "#1B1B1D",
+     "#D1D1D1",
+     "#ADADAD",
+     "#949494"
+    ],
+    "summary": "Assistant with inline change summary.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "lp-cleanshot-com-recording",
+   "revision": 1,
+   "kind": "feature",
+   "title": "CleanShot X for Mac / Recording feature grid",
+   "viewport": "desktop",
+   "width": 910,
+   "height": 666,
+   "alt": "CleanShot X for Mac / Recording feature grid. Swap the wide tile from left to right on the second row. Give the widest examples to the two features that need a full window to explain them.",
+   "tags": [
+    "feature",
+    "screen",
+    "recording",
+    "bento",
+    "grid",
+    "video"
+   ],
+   "usage": "inspiration",
+   "source": {
+    "id": "lp-cleanshot-com",
+    "title": "CleanShot X for Mac · via Dedly Sites",
+    "origin": "https://cleanshot.com/",
+    "owner": "CleanShot X for Mac",
+    "rights": "reference",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-13"
+   },
+   "cropPath": "library/details/lp-cleanshot-com-recording.webp",
+   "pageId": "lp-cleanshot-com",
+   "contextPath": "library/lp/lp-cleanshot-com.avif",
+   "contextRect": {
+    "x": 86,
+    "y": 1605,
+    "width": 910,
+    "height": 666
+   },
+   "selection": "featured",
+   "observation": "Swap the wide tile from left to right on the second row. Give the widest examples to the two features that need a full window to explain them.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#F5F4F4",
+     "#D7E6FB",
+     "#C9D8F6",
+     "#090712",
+     "#5876B9"
+    ],
+    "summary": "Recording feature grid.",
+    "traits": [
+     "grid"
+    ]
+   }
+  },
+  {
+   "id": "cmdk-raycast",
+   "revision": 1,
+   "kind": "navigation",
+   "title": "Command palette with nested actions",
+   "viewport": "desktop",
+   "width": 1038,
+   "height": 870,
+   "alt": "Command palette with nested actions from cmdk. The action panel opens above its trigger.",
+   "tags": [
+    "navigation",
+    "command palette",
+    "dropdown",
+    "keyboard shortcuts",
+    "actions menu",
+    "launcher",
+    "cmdk",
+    "code",
+    "open source",
+    "mit",
+    "motion"
+   ],
+   "usage": "reusable",
+   "source": {
+    "id": "cmdk-raycast",
+    "title": "cmdk",
+    "origin": "https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/website/components/cmdk/raycast.tsx",
+    "owner": "Paco Coursey",
+    "rights": "licensed",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-19"
+   },
+   "cropPath": "library/interactions/cmdk-raycast.webp",
+   "motionFrames": 6,
+   "motionPath": "library/interactions/cmdk-raycast.motion.webp",
+   "code": {
+    "license": "MIT",
+    "licenseUrl": "https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/LICENSE.md",
+    "repository": "https://github.com/dip/cmdk",
+    "sourceUrl": "https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/website/components/cmdk/raycast.tsx",
+    "install": "npm install cmdk next-themes @radix-ui/react-popover",
+    "stack": "React · TypeScript · SCSS",
+    "path": "library/code/cmdk-raycast.json",
+    "files": [
+     {
+      "path": "LICENSE.md",
+      "bytes": 1069
+     },
+     {
+      "path": "website/components/cmdk/raycast.tsx",
+      "bytes": 12061
+     },
+     {
+      "path": "website/styles/cmdk/raycast.scss",
+      "bytes": 9957
+     },
+     {
+      "path": "website/styles/globals.scss",
+      "bytes": 3691
+     },
+     {
+      "path": "website/components/icons/index.tsx",
+      "bytes": 7439
+     },
+     {
+      "path": "website/components/icons/icons.module.scss",
+      "bytes": 953
+     }
+    ]
+   },
+   "selection": "featured",
+   "observation": "The action panel opens above its trigger. The selected app remains visible while focus moves down the shortcut list.",
+   "design": {
+    "theme": "dark",
+    "palette": [
+     "#1C1C1C",
+     "#EDEDED",
+     "#FF3D00",
+     "#707070",
+     "#FF6363"
+    ],
+    "summary": "Command palette with nested actions.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "cmdk-linear",
+   "revision": 1,
+   "kind": "navigation",
+   "title": "Issue command palette",
+   "viewport": "desktop",
+   "width": 1038,
+   "height": 681,
+   "alt": "Issue command palette from cmdk. The issue number stays pinned as typing narrows the list.",
+   "tags": [
+    "navigation",
+    "command palette",
+    "search",
+    "keyboard shortcuts",
+    "filter",
+    "issue tracker",
+    "cmdk",
+    "code",
+    "open source",
+    "mit",
+    "motion"
+   ],
+   "usage": "reusable",
+   "source": {
+    "id": "cmdk-linear",
+    "title": "cmdk",
+    "origin": "https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/website/components/cmdk/linear.tsx",
+    "owner": "Paco Coursey",
+    "rights": "licensed",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-19"
+   },
+   "cropPath": "library/interactions/cmdk-linear.webp",
+   "motionFrames": 6,
+   "motionPath": "library/interactions/cmdk-linear.motion.webp",
+   "code": {
+    "license": "MIT",
+    "licenseUrl": "https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/LICENSE.md",
+    "repository": "https://github.com/dip/cmdk",
+    "sourceUrl": "https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/website/components/cmdk/linear.tsx",
+    "install": "npm install cmdk",
+    "stack": "React · TypeScript · SCSS",
+    "path": "library/code/cmdk-linear.json",
+    "files": [
+     {
+      "path": "LICENSE.md",
+      "bytes": 1069
+     },
+     {
+      "path": "website/components/cmdk/linear.tsx",
+      "bytes": 6347
+     },
+     {
+      "path": "website/styles/cmdk/linear.scss",
+      "bytes": 2729
+     },
+     {
+      "path": "website/styles/globals.scss",
+      "bytes": 3691
+     }
+    ]
+   },
+   "selection": "featured",
+   "observation": "The issue number stays pinned as typing narrows the list. A slim edge marker and a shaded row indicate keyboard focus.",
+   "design": {
+    "theme": "dark",
+    "palette": [
+     "#2D2E31",
+     "#7E7E7E",
+     "#EDEDED",
+     "#5F6AD2",
+     "#BABABB"
+    ],
+    "summary": "Issue command palette.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "cmdk-framer",
+   "revision": 1,
+   "kind": "navigation",
+   "title": "Component picker with live preview",
+   "viewport": "desktop",
+   "width": 1038,
+   "height": 812,
+   "alt": "Component picker with live preview from cmdk. Move through the component list with the arrow keys.",
+   "tags": [
+    "navigation",
+    "command palette",
+    "component picker",
+    "keyboard",
+    "preview",
+    "search",
+    "cmdk",
+    "code",
+    "open source",
+    "mit",
+    "motion"
+   ],
+   "usage": "reusable",
+   "source": {
+    "id": "cmdk-framer",
+    "title": "cmdk",
+    "origin": "https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/website/components/cmdk/framer.tsx",
+    "owner": "Paco Coursey",
+    "rights": "licensed",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-19"
+   },
+   "cropPath": "library/interactions/cmdk-framer.webp",
+   "motionFrames": 6,
+   "motionPath": "library/interactions/cmdk-framer.motion.webp",
+   "code": {
+    "license": "MIT",
+    "licenseUrl": "https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/LICENSE.md",
+    "repository": "https://github.com/dip/cmdk",
+    "sourceUrl": "https://github.com/dip/cmdk/blob/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/website/components/cmdk/framer.tsx",
+    "install": "npm install cmdk",
+    "stack": "React · TypeScript · SCSS",
+    "path": "library/code/cmdk-framer.json",
+    "files": [
+     {
+      "path": "LICENSE.md",
+      "bytes": 1069
+     },
+     {
+      "path": "website/components/cmdk/framer.tsx",
+      "bytes": 12086
+     },
+     {
+      "path": "website/styles/cmdk/framer.scss",
+      "bytes": 4821
+     },
+     {
+      "path": "website/styles/globals.scss",
+      "bytes": 3691
+     }
+    ]
+   },
+   "selection": "featured",
+   "observation": "Move through the component list with the arrow keys. The preview changes in place while the search field and column divider stay fixed.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FFFFFF",
+     "#0090FF",
+     "#FFA500",
+     "#171717",
+     "#8F8F8F"
+    ],
+    "summary": "Component picker with live preview.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "liveline-crosshair",
+   "revision": 1,
+   "kind": "chart",
+   "title": "Interactive line chart with crosshair",
+   "viewport": "desktop",
+   "width": 719,
+   "height": 413,
+   "alt": "Interactive line chart with crosshair from Liveline. Scrubbing reveals a historical value above the pointer.",
+   "tags": [
+    "chart",
+    "interactive",
+    "line chart",
+    "real time",
+    "tooltip",
+    "hover",
+    "time series",
+    "analytics",
+    "graph",
+    "crosshair",
+    "liveline",
+    "code",
+    "open source",
+    "mit",
+    "motion"
+   ],
+   "usage": "reusable",
+   "source": {
+    "id": "liveline-crosshair",
+    "title": "Liveline",
+    "origin": "https://benji.org/liveline",
+    "owner": "Benji Taylor",
+    "rights": "licensed",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-19"
+   },
+   "cropPath": "library/interactions/liveline-crosshair.webp",
+   "motionFrames": 6,
+   "motionPath": "library/interactions/liveline-crosshair.motion.webp",
+   "code": {
+    "license": "MIT",
+    "licenseUrl": "https://github.com/benjitaylor/liveline/blob/069899598a11e00094ea1eb6b838404825f828be/LICENSE",
+    "repository": "https://github.com/benjitaylor/liveline",
+    "sourceUrl": "https://github.com/benjitaylor/liveline/blob/069899598a11e00094ea1eb6b838404825f828be/src/draw/crosshair.ts",
+    "install": "npm install liveline",
+    "stack": "React · TypeScript",
+    "path": "library/code/liveline-crosshair.json",
+    "files": [
+     {
+      "path": "LICENSE",
+      "bytes": 1095
+     },
+     {
+      "path": "src/draw/crosshair.ts",
+      "bytes": 6692
+     },
+     {
+      "path": "src/Liveline.tsx",
+      "bytes": 18208
+     }
+    ]
+   },
+   "selection": "featured",
+   "observation": "Scrubbing reveals a historical value above the pointer. The live value remains attached to the right edge, and the line beyond the pointer fades.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FDFDFC",
+     "#EF4444",
+     "#F97316",
+     "#FCC6A0",
+     "#B1B1B0"
+    ],
+    "summary": "Interactive line chart with crosshair.",
+    "traits": [
+     "data-viz"
+    ]
+   }
+  },
+  {
+   "id": "sonner-stack",
+   "revision": 1,
+   "kind": "notification",
+   "title": "Toast stack on hover",
+   "viewport": "desktop",
+   "width": 497,
+   "height": 366,
+   "alt": "Toast stack on hover from Sonner. The newest toast anchors the bottom edge.",
+   "tags": [
+    "notification",
+    "toast",
+    "stack",
+    "hover",
+    "microinteraction",
+    "sonner",
+    "code",
+    "open source",
+    "mit",
+    "motion"
+   ],
+   "usage": "reusable",
+   "source": {
+    "id": "sonner-stack",
+    "title": "Sonner",
+    "origin": "https://sonner.emilkowal.ski/",
+    "owner": "Emil Kowalski",
+    "rights": "licensed",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-19"
+   },
+   "cropPath": "library/interactions/sonner-stack.webp",
+   "motionFrames": 6,
+   "motionPath": "library/interactions/sonner-stack.motion.webp",
+   "code": {
+    "license": "MIT",
+    "licenseUrl": "https://github.com/emilkowalski/sonner/blob/54696217303eb4ba3b14ff6abd9aa7d69e3a38ec/LICENSE.md",
+    "repository": "https://github.com/emilkowalski/sonner",
+    "sourceUrl": "https://github.com/emilkowalski/sonner/blob/54696217303eb4ba3b14ff6abd9aa7d69e3a38ec/src/index.tsx",
+    "install": "npm install sonner",
+    "stack": "React · TypeScript",
+    "path": "library/code/sonner-stack.json",
+    "files": [
+     {
+      "path": "LICENSE.md",
+      "bytes": 1070
+     },
+     {
+      "path": "src/index.tsx",
+      "bytes": 30900
+     },
+     {
+      "path": "src/styles.css",
+      "bytes": 17681
+     },
+     {
+      "path": "src/state.ts",
+      "bytes": 12147
+     },
+     {
+      "path": "src/types.ts",
+      "bytes": 5243
+     },
+     {
+      "path": "src/hooks.tsx",
+      "bytes": 440
+     },
+     {
+      "path": "src/assets.tsx",
+      "bytes": 3004
+     }
+    ]
+   },
+   "selection": "featured",
+   "observation": "The newest toast anchors the bottom edge. Hovering fans the older messages upward, making each readable without moving the newest one.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FFFFFF",
+     "#3F3F3F",
+     "#717171",
+     "#A6A6A6",
+     "#D9D9D9"
+    ],
+    "summary": "Toast stack on hover.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "tablecn-sort-menu",
+   "revision": 1,
+   "kind": "table",
+   "title": "Multi-column sort dropdown",
+   "viewport": "desktop",
+   "width": 694,
+   "height": 334,
+   "alt": "Multi-column sort dropdown from tablecn. A count on the trigger mirrors the number of sorting rules.",
+   "tags": [
+    "table",
+    "dropdown",
+    "data table",
+    "sort",
+    "sorting",
+    "drag",
+    "reorder",
+    "tablecn",
+    "code",
+    "open source",
+    "mit"
+   ],
+   "usage": "reusable",
+   "source": {
+    "id": "tablecn",
+    "title": "tablecn",
+    "origin": "https://tablecn.com/",
+    "owner": "Sadman Sakib",
+    "rights": "licensed",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-19"
+   },
+   "cropPath": "library/interactions/tablecn-sort-menu.webp",
+   "code": {
+    "license": "MIT",
+    "licenseUrl": "https://github.com/sadmann7/tablecn/blob/feba9243cb9360a9f9f641033fbc674556856657/LICENSE.md",
+    "repository": "https://github.com/sadmann7/tablecn",
+    "sourceUrl": "https://github.com/sadmann7/tablecn/blob/feba9243cb9360a9f9f641033fbc674556856657/src/registry/bases/radix/components/data-table/data-table-sort-menu.tsx",
+    "stack": "React · TypeScript",
+    "path": "library/code/tablecn-sort-menu.json",
+    "files": [
+     {
+      "path": "LICENSE.md",
+      "bytes": 1071
+     },
+     {
+      "path": "src/registry/bases/radix/components/data-table/data-table-sort-menu.tsx",
+      "bytes": 14181
+     }
+    ]
+   },
+   "selection": "featured",
+   "observation": "A count on the trigger mirrors the number of sorting rules. Each row pairs a field and direction with a remove button and drag handle.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FFFFFF",
+     "#171717",
+     "#D2D2D2",
+     "#737373",
+     "#474747"
+    ],
+    "summary": "Multi-column sort dropdown.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "tablecn-faceted-filter",
+   "revision": 1,
+   "kind": "table",
+   "title": "Table status filter dropdown",
+   "viewport": "desktop",
+   "width": 884,
+   "height": 366,
+   "alt": "Table status filter dropdown from tablecn. The active status appears in the trigger and the checked row.",
+   "tags": [
+    "table",
+    "dropdown",
+    "data table",
+    "filter",
+    "filters",
+    "faceted search",
+    "multi select",
+    "status",
+    "tablecn",
+    "code",
+    "open source",
+    "mit"
+   ],
+   "usage": "reusable",
+   "source": {
+    "id": "tablecn",
+    "title": "tablecn",
+    "origin": "https://tablecn.com/",
+    "owner": "Sadman Sakib",
+    "rights": "licensed",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-19"
+   },
+   "cropPath": "library/interactions/tablecn-faceted-filter.webp",
+   "code": {
+    "license": "MIT",
+    "licenseUrl": "https://github.com/sadmann7/tablecn/blob/feba9243cb9360a9f9f641033fbc674556856657/LICENSE.md",
+    "repository": "https://github.com/sadmann7/tablecn",
+    "sourceUrl": "https://github.com/sadmann7/tablecn/blob/feba9243cb9360a9f9f641033fbc674556856657/src/registry/bases/radix/components/data-table/data-table-faceted-filter.tsx",
+    "stack": "React · TypeScript",
+    "path": "library/code/tablecn-faceted-filter.json",
+    "files": [
+     {
+      "path": "LICENSE.md",
+      "bytes": 1071
+     },
+     {
+      "path": "src/registry/bases/radix/components/data-table/data-table-faceted-filter.tsx",
+      "bytes": 5707
+     }
+    ]
+   },
+   "selection": "featured",
+   "observation": "The active status appears in the trigger and the checked row. Counts align on the right, and clearing the filter has its own row.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FFFFFF",
+     "#0A0A0A",
+     "#0A0A60",
+     "#318FDF",
+     "#FFB560"
+    ],
+    "summary": "Table status filter dropdown.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "shadcn-07",
+   "revision": 1,
+   "kind": "navigation",
+   "title": "Workspace switcher in a sidebar",
+   "viewport": "desktop",
+   "width": 739,
+   "height": 345,
+   "alt": "Workspace switcher in a sidebar from shadcn/ui. The team menu opens beside the current workspace.",
+   "tags": [
+    "navigation",
+    "sidebar",
+    "dropdown",
+    "workspace switcher",
+    "team switcher",
+    "keyboard shortcuts",
+    "shadcn/ui",
+    "code",
+    "open source",
+    "mit"
+   ],
+   "usage": "reusable",
+   "source": {
+    "id": "shadcn-07",
+    "title": "shadcn/ui",
+    "origin": "https://ui.shadcn.com/view/new-york-v4/sidebar-07",
+    "owner": "shadcn",
+    "rights": "licensed",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-19"
+   },
+   "cropPath": "library/interactions/shadcn-07.webp",
+   "code": {
+    "license": "MIT",
+    "licenseUrl": "https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/LICENSE.md",
+    "repository": "https://github.com/shadcn-ui/ui",
+    "sourceUrl": "https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/new-york-v4/blocks/sidebar-07/page.tsx",
+    "install": "npx shadcn@latest add sidebar-07",
+    "stack": "React · TypeScript",
+    "path": "library/code/shadcn-07.json",
+    "files": [
+     {
+      "path": "LICENSE.md",
+      "bytes": 1063
+     },
+     {
+      "path": "apps/v4/registry/new-york-v4/blocks/sidebar-07/page.tsx",
+      "bytes": 2010
+     },
+     {
+      "path": "apps/v4/registry/new-york-v4/blocks/sidebar-07/components/app-sidebar.tsx",
+      "bytes": 3286
+     },
+     {
+      "path": "apps/v4/registry/new-york-v4/blocks/sidebar-07/components/nav-main.tsx",
+      "bytes": 1989
+     },
+     {
+      "path": "apps/v4/registry/new-york-v4/blocks/sidebar-07/components/nav-projects.tsx",
+      "bytes": 2521
+     },
+     {
+      "path": "apps/v4/registry/new-york-v4/blocks/sidebar-07/components/nav-user.tsx",
+      "bytes": 3435
+     },
+     {
+      "path": "apps/v4/registry/new-york-v4/blocks/sidebar-07/components/team-switcher.tsx",
+      "bytes": 2970
+     }
+    ]
+   },
+   "selection": "featured",
+   "observation": "The team menu opens beside the current workspace. Shortcuts share a right edge, and a divider separates switching from creating a team.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FFFFFF",
+     "#171717",
+     "#737373",
+     "#CCCCCC",
+     "#4B4B4B"
+    ],
+    "summary": "Workspace switcher in a sidebar.",
+    "traits": [
+     "minimal"
+    ]
+   }
+  },
+  {
+   "id": "shadcn-12",
+   "revision": 1,
+   "kind": "navigation",
+   "title": "Calendar sidebar with account menu",
+   "viewport": "desktop",
+   "width": 765,
+   "height": 814,
+   "alt": "Calendar sidebar with account menu from shadcn/ui. Account actions open alongside the calendar.",
+   "tags": [
+    "navigation",
+    "sidebar",
+    "calendar",
+    "dropdown",
+    "account menu",
+    "profile",
+    "user menu",
+    "shadcn/ui",
+    "code",
+    "open source",
+    "mit"
+   ],
+   "usage": "reusable",
+   "source": {
+    "id": "shadcn-12",
+    "title": "shadcn/ui",
+    "origin": "https://ui.shadcn.com/view/new-york-v4/sidebar-12",
+    "owner": "shadcn",
+    "rights": "licensed",
+    "allowModelTransfer": true,
+    "reviewedAt": "2026-12-19"
+   },
+   "cropPath": "library/interactions/shadcn-12.webp",
+   "code": {
+    "license": "MIT",
+    "licenseUrl": "https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/LICENSE.md",
+    "repository": "https://github.com/shadcn-ui/ui",
+    "sourceUrl": "https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/new-york-v4/blocks/sidebar-12/page.tsx",
+    "install": "npx shadcn@latest add sidebar-12",
+    "stack": "React · TypeScript",
+    "path": "library/code/shadcn-12.json",
+    "files": [
+     {
+      "path": "LICENSE.md",
+      "bytes": 1063
+     },
+     {
+      "path": "apps/v4/registry/new-york-v4/blocks/sidebar-12/page.tsx",
+      "bytes": 1387
+     },
+     {
+      "path": "apps/v4/registry/new-york-v4/blocks/sidebar-12/components/app-sidebar.tsx",
+      "bytes": 1683
+     },
+     {
+      "path": "apps/v4/registry/new-york-v4/blocks/sidebar-12/components/calendars.tsx",
+      "bytes": 2460
+     },
+     {
+      "path": "apps/v4/registry/new-york-v4/blocks/sidebar-12/components/date-picker.tsx",
+      "bytes": 488
+     },
+     {
+      "path": "apps/v4/registry/new-york-v4/blocks/sidebar-12/components/nav-user.tsx",
+      "bytes": 3437
+     }
+    ]
+   },
+   "selection": "featured",
+   "observation": "Account actions open alongside the calendar. The selected date and calendar visibility controls remain visible below the trigger.",
+   "design": {
+    "theme": "light",
+    "palette": [
+     "#FFFFFF",
+     "#171717",
+     "#737373",
+     "#3F3F3F",
+     "#B2B2B2"
+    ],
+    "summary": "Calendar sidebar with account menu.",
+    "traits": [
+     "minimal"
+    ]
+   }
   }
  ]
 }

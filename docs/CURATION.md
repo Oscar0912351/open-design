@@ -1,5 +1,23 @@
 # Open Design · plan for kuratering og agentsøgning
 
+## Fase 4 · curated-v10
+
+Ni nye fremhævede komponenter fra fem MIT-projekter bringer standardudvalget op på 2.699, heraf 192 fremhævede. 753 poster har kode eller installationshenvisning på tværs af hele kataloget. De ni tilføjelser har alle kildeudsnit og licenstekst. Følg repository-linket for øvrige afhængigheder. Filtrér på kode og søg efter følgende eksempler.
+
+- [cmdk](https://github.com/dip/cmdk/tree/dd2250ed608443e8f32bafc5fa2d1d07a3746aa3/website/components/cmdk) · Tre publicerede demoer kørt lokalt med tastatur. Søg efter “command palette” og “component picker”.
+- [Liveline](https://benji.org/liveline) · “Interactive line chart” viser markørens historiske værdi og den aktuelle værdi samtidig. Tallene er demoindhold.
+- [Sonner](https://sonner.emilkowal.ski/) · “Toast stack” viser udvidelse ved hover. Hent src/state.ts separat ved svargrænsen for kode.
+- [tablecn](https://tablecn.com/) · “Table sort dropdown” og “table filter dropdown” viser flere samtidige sorteringsregler og filter med antal.
+- [shadcn/ui](https://ui.shadcn.com/blocks/sidebar) · “Workspace switcher” og “calendar sidebar” viser åbne menuer ved siden af navigationen.
+
+De tre cmdk-eksempler, Liveline og Sonner har hver seks billeder i tidsrækkefølge. Optagelserne viser interaktion, ikke præcis varighed. Kilder og revisionslinks findes i web/public/credits.txt.
+
+## Fase 4 · curated-v9
+
+Efter gennemgang af 49 sider er 16 nye udsnit fra 14 godkendte sider fremhævet. De har hver en observation, et kildehenvisende side-id og et præcist udsnit i originalen. 2.690 referencer er synlige som standard, heraf 183 fremhævede. Tre Raycast-kandidater er kun i det lokale arkiv.
+
+Restaurantmenuen fra sweetgreen løfter begge søgeveje til 94/100 første træffere efter metadatakriterierne. Ingen gentagne kilder i første gruppe. Det er fortsat en regressionstest på kendte opgaver.
+
 ## Søgekvalitet i curated-v8
 
 Kør `npm run --silent bench:relevance` for alle 100 opgaver. Rapporten viser første træffer, de tre første resultater, tomme svar, gentagne kilder og opgaver uden kandidater. For designforslag tæller den første reference fra hver retning. Kriterierne i `scripts/relevance-cases.ts` læser katalogets metadata uafhængigt af søgealgoritmen. De kan både overse gode billeder og godkende upræcise match.

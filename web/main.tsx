@@ -17,6 +17,9 @@ import {
   Search,
   FolderPlus,
   Clapperboard,
+  Monitor,
+  Sun,
+  Moon,
 } from "lucide-react";
 import {
   Dialog,
@@ -32,9 +35,48 @@ import {
   type Sample,
   type SampleCard,
 } from "./shared";
+import {
+  applyAppearance,
+  readAppearance,
+  saveAppearance,
+  type Appearance,
+} from "./theme";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/instrument-serif/400-italic.css";
 import "./style.css";
+
+const appearances = [
+  ["system", Monitor, "System"],
+  ["light", Sun, "Light"],
+  ["dark", Moon, "Dark"],
+] as const;
+
+function AppearanceControl({
+  appearance,
+  choose,
+}: {
+  appearance: Appearance;
+  choose: (value: Appearance) => void;
+}) {
+  return (
+    <div className="appearance" role="group" aria-label="Appearance">
+      {appearances.map(([value, Icon, label]) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={appearance === value}
+          aria-label={label}
+          title={label}
+          onClick={() => {
+            choose(value);
+          }}
+        >
+          <Icon />
+        </button>
+      ))}
+    </div>
+  );
+}
 
 // The library is the first screen; the other routes load on demand.
 const Landing = lazy(async () => ({ default: (await import("./Landing")).Landing }));
@@ -1067,6 +1109,38 @@ function App() {
   const [page = "", query] = route.split("?");
   const params = new URLSearchParams(query);
   const inConsole = consolePages.includes(page);
+  const [appearance, setAppearance] = useState<Appearance>(readAppearance);
+  useEffect(() => {
+    applyAppearance(appearance);
+    if (appearance !== "system") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    function update() {
+      applyAppearance("system");
+    }
+    media.addEventListener("change", update);
+    return () => {
+      media.removeEventListener("change", update);
+    };
+  }, [appearance]);
+  useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (event.key === "od-appearance") setAppearance(readAppearance());
+    }
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  function chooseAppearance(value: Appearance) {
+    if (value === appearance) return;
+    const root = document.documentElement;
+    root.classList.add("theme-animating");
+    saveAppearance(value);
+    setAppearance(value);
+    window.setTimeout(() => {
+      root.classList.remove("theme-animating");
+    }, 260);
+  }
   useEffect(() => {
     function update() {
       go(location.hash);
@@ -1109,6 +1183,10 @@ function App() {
             >
               Console <ArrowUpRight />
             </a>
+            <AppearanceControl
+              appearance={appearance}
+              choose={chooseAppearance}
+            />
           </nav>
         </div>
       </header>

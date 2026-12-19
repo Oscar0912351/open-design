@@ -5,6 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <link rel="icon" type="image/svg+xml" href="/open-design.svg"/>
   <title>Open Design — Visual references for AI agents</title>
+  <script>
+    (function () {
+      var appearance = "system";
+      try {
+        var saved = localStorage.getItem("od-appearance");
+        if (saved === "system" || saved === "light" || saved === "dark")
+          appearance = saved;
+      } catch (e) {}
+      var dark =
+        appearance === "dark" ||
+        (appearance === "system" &&
+          matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.appearance = appearance;
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    })();
+  </script>
 </head>
 <body><div id="root"></div><script type="module" src="/main.tsx"></script></body>
 </html>

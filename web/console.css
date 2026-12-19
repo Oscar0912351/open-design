@@ -71,12 +71,12 @@ main.console {
 }
 .console aside a:hover,
 .console aside button:hover {
-  background: #efefee;
+  background: var(--subtle-hover);
   color: var(--ink);
 }
 .console aside a[aria-current] {
-  color: #1949cf;
-  background: #eaf0ff;
+  color: var(--console-current);
+  background: var(--console-current-bg);
 }
 .identity {
   padding-left: 12px;
@@ -96,7 +96,7 @@ main.console {
   display: grid;
   place-items: center;
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
 }
 .console section a:not(.btn) {
   display: inline-flex;
@@ -114,7 +114,7 @@ main.console section h1 {
 .ledger,
 .quiet,
 .keyrow {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
   margin: 20px 0;
@@ -122,7 +122,7 @@ main.console section h1 {
 }
 .console .usage {
   margin: 28px 0;
-  background: white;
+  background: var(--surface);
 }
 .metrics,
 .week {
@@ -147,7 +147,7 @@ main.console section h1 {
   background: repeating-linear-gradient(
     to top,
     transparent 0 31px,
-    #6975931a 31px 32px
+    var(--week-grid) 31px 32px
   );
   margin: 30px 0 14px;
   padding-top: 4px;
@@ -172,7 +172,7 @@ main.console section h1 {
 }
 .console .first-key {
   margin-bottom: 36px;
-  background: #edf2ff;
+  background: var(--info-bg);
   border: 0;
 }
 .first-key p,
@@ -212,7 +212,7 @@ main.console section h1 {
 .ledger th {
   font-weight: 500;
   color: var(--muted);
-  background: #f6f6f6;
+  background: var(--table-head);
 }
 .ledger td {
   border-top: 1px solid var(--line);
@@ -223,10 +223,10 @@ main.console section h1 {
 }
 .console .bad,
 .auth .bad {
-  color: #af3026;
+  color: var(--bad);
 }
 .console .good {
-  color: #10704d;
+  color: var(--good);
 }
 .keyrow {
   display: grid;
@@ -259,7 +259,9 @@ main.console section h1 {
 }
 .keyform input,
 .auth input:not([type="checkbox"]) {
-  border: 1px solid #afb4bf;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--input-border);
   padding: 14px;
   border-radius: 10px;
   min-width: 0;
@@ -277,7 +279,7 @@ main.console section h1 {
   cursor: inherit;
 }
 .keyform code {
-  background: #edf2ff;
+  background: var(--info-bg);
   padding: 16px;
   overflow-wrap: anywhere;
   border-radius: 10px;
@@ -364,7 +366,7 @@ main.console section h1 {
 .console .onboard {
   margin: 28px 0;
   padding: clamp(22px, 4vw, 48px);
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 18px;
 }
@@ -457,13 +459,13 @@ main.console section h1 {
   padding-left: 20px;
 }
 .console .ledger td span {
-  background: #edf8f3;
+  background: var(--success-bg);
   padding: 3px 6px;
   border-radius: 6px;
   font-weight: 550;
 }
 .console .ledger .bad {
-  background: #fff0ee;
+  background: var(--error-bg);
 }
 .console .ledger td:first-child {
   max-width: none;
@@ -478,7 +480,7 @@ main.console section h1 {
   min-width: 0;
 }
 .console .links a[aria-current] {
-  background: #eeefef;
+  background: var(--subtle-hover);
   color: var(--ink);
 }
 .console .links a[aria-current] svg {
@@ -625,4 +627,11 @@ main.console section h1 {
   .thumbs {
     flex-wrap: wrap;
   }
+}
+
+/* Dark theme adjustments */
+:root[data-theme="dark"] .auth-art {
+  background:
+    linear-gradient(#05080f33, #05080fb8),
+    url(art/alpine.jpg) center/cover;
 }

@@ -281,14 +281,24 @@ export function registerDemoWeb(
         return compressText(request.url, body, encoding);
       }
 
-      // Large static files arrive as a stream; compress them on the way out.
+      // Static text files arrive as a stream. Buffer them once so the cached
+      // compressed copy is reused; streaming would re-encode every request.
       if (typeof (payload as { pipe?: unknown } | null)?.pipe !== "function") return payload;
       const encoding = chosenEncoding(request);
       if (!encoding) return payload;
       reply.header("content-encoding", encoding).header("vary", "accept-encoding");
-      reply.removeHeader("content-length");
+      const contentLength = Number(reply.getHeader("content-length"));
       const file = payload as Readable;
-      return encoding === "br" ? file.pipe(createBrotliCompress(BROTLI_OPTIONS)) : file.pipe(createGzip());
+      if (Number.isFinite(contentLength) && contentLength > 16 * 1024 * 1024) {
+        reply.removeHeader("content-length");
+        return encoding === "br" ? file.pipe(createBrotliCompress(BROTLI_OPTIONS)) : file.pipe(createGzip());
+      }
+      const chunks: Buffer[] = [];
+      for await (const chunk of file as AsyncIterable<Buffer | string>) {
+        chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+      }
+      reply.removeHeader("content-length");
+      return compressText(request.url, Buffer.concat(chunks), encoding);
     });
 
     scope.get<{ Querystring: { ids?: string } }>(

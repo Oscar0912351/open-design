@@ -6,7 +6,7 @@ import { buildApp } from "../src/server/app.js";
 import { registerArchive } from "../src/server/archive.js";
 import { consoleRoutes, registeredOrigin } from "../src/server/console.js";
 import { Usage } from "../src/server/usage.js";
-import { registerDemoWeb } from "../src/server/web.js";
+import { registerDemoWeb, warmDemoWeb } from "../src/server/web.js";
 
 const preview = process.argv.includes("--preview");
 const port = Number(process.env.PORT ?? 18975);
@@ -56,6 +56,10 @@ if (preview && process.argv.includes("--archive")) {
 }
 await app.listen({ host, port });
 console.log(`Open Design: ${origin}`);
+// Warm the sample payload and its compressed forms without delaying listen.
+void warmDemoWeb(repository).catch((err: unknown) => {
+  app.log.warn({ err }, "demo web warm-up failed");
+});
 for (const signal of ["SIGINT", "SIGTERM"])
   process.once(signal, () => {
     void app.close();

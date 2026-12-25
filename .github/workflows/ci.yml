@@ -1,6 +1,12 @@
 name: Verify and deploy Open Design
 
-on: [push, pull_request, workflow_dispatch]
+# Branches are verified through their pull request; a plain push trigger would run
+# the whole job, image build included, twice for every commit on a PR.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

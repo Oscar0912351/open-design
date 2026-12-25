@@ -99,6 +99,31 @@ export function toSummary(
   };
 }
 
+interface RankedEntry {
+  record: CatalogElementRecord;
+  sortKey: SortKey;
+  kindCount?: number;
+}
+
+// A catalog never changes after it is loaded, so neither does the order for a
+// given filter. Paging through a result reuses it instead of sorting per page.
+const MAX_ORDERS = 32;
+const orders = new WeakMap<CatalogRepository, Map<string, RankedEntry[]>>();
+
+function cachedOrder(repository: CatalogRepository, key: string, build: () => RankedEntry[]): RankedEntry[] {
+  let known = orders.get(repository);
+  if (!known) {
+    known = new Map<string, RankedEntry[]>();
+    orders.set(repository, known);
+  }
+  const order = known.get(key) ?? build();
+  known.delete(key);
+  known.set(key, order);
+  const oldest = known.keys().next();
+  if (known.size > MAX_ORDERS && !oldest.done) known.delete(oldest.value);
+  return order;
+}
+
 export function browseCatalog(
   repository: CatalogRepository,
   rawInput: unknown,
@@ -212,7 +237,6 @@ export function browseCatalog(
     afterKey = decoded.afterKey;
   }
 
-  const allAllowed = repository.listAllowedElements().filter((item) => inSelection(item, selection));
   const target = like ? repository.getAllowedElementById(like) : undefined;
   if (like && !target) {
     return {
@@ -230,48 +254,46 @@ export function browseCatalog(
   }
   const likeOrder = new Map((target?.similar ?? []).map((id, i) => [id, i]));
 
-  interface RankedEntry {
-    record: CatalogElementRecord;
-    sortKey: SortKey;
-    kindCount?: number;
-  }
+  const orderKey = JSON.stringify([
+    repository.catalogVersion, mode, selection, normKind, normViewport, normQuery, onlyCode, theme, like,
+  ]);
+  const ordered = cachedOrder(repository, orderKey, () => {
+    const allAllowed = repository.listAllowedElements().filter((item) => inSelection(item, selection));
+    if (mode === "index") {
+      const grouped = new Map<string, CatalogElementRecord[]>();
+      for (const rec of allAllowed) {
+        const bucket = grouped.get(rec.kind);
+        if (bucket) bucket.push(rec);
+        else grouped.set(rec.kind, [rec]);
+      }
 
-  let ordered: RankedEntry[];
-
-  if (mode === "index") {
-    const grouped = new Map<string, CatalogElementRecord[]>();
-    for (const rec of allAllowed) {
-      const bucket = grouped.get(rec.kind);
-      if (bucket) bucket.push(rec);
-      else grouped.set(rec.kind, [rec]);
+      return Array.from(grouped.entries())
+        .map(([kind, bucket]) => {
+          bucket.sort((a, b) =>
+            compareSortKeys(
+              [orderValue(0, a), normalizeText(a.title), a.id],
+              [orderValue(0, b), normalizeText(b.title), b.id],
+            ),
+          );
+          const rep = bucket[0];
+          if (!rep) {
+            throw new Error(`Empty kind bucket for ${kind}`);
+          }
+          return {
+            record: rep,
+            sortKey: [kind === "website" ? -2 : kind === "interface" ? -1 : 0, kind, rep.id] as SortKey,
+            kindCount: bucket.length,
+          };
+        })
+        .sort((a, b) => compareSortKeys(a.sortKey, b.sortKey));
     }
 
-    ordered = Array.from(grouped.entries())
-      .map(([kind, bucket]) => {
-        bucket.sort((a, b) =>
-          compareSortKeys(
-            [orderValue(0, a), normalizeText(a.title), a.id],
-            [orderValue(0, b), normalizeText(b.title), b.id],
-          ),
-        );
-        const rep = bucket[0];
-        if (!rep) {
-          throw new Error(`Empty kind bucket for ${kind}`);
-        }
-        return {
-          record: rep,
-          sortKey: [kind === "website" ? -2 : kind === "interface" ? -1 : 0, kind, rep.id] as SortKey,
-          kindCount: bucket.length,
-        };
-      })
-      .sort((a, b) => compareSortKeys(a.sortKey, b.sortKey));
-  } else {
     const candidates = allAllowed.filter((rec) =>
       (!normKind || rec.kind === normKind) && (!normViewport || rec.viewport === normViewport) &&
       (!onlyCode || rec.code) && (!theme || rec.design?.theme === theme),
     );
-    ordered = rankRecords(candidates, normQuery, like ? likeOrder : undefined);
-  }
+    return rankRecords(candidates, normQuery, like ? likeOrder : undefined);
+  });
 
   const total = ordered.length;
   const remaining = afterKey

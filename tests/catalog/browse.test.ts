@@ -103,6 +103,33 @@ describe("Task 03 browseCatalog", () => {
     expect(seen.length).toBe(repo.listAllowedElements().length);
   });
 
+  it("reuses ordering across pages and rebuilds it when the catalog version changes", () => {
+    const records = repo.listAllowedElements().slice(0, 8);
+    let current = records;
+    let calls = 0;
+    let version = "cache-v1";
+    const changing: CatalogRepository = {
+      get catalogVersion() { return version; },
+      listAllowedElements: () => { calls += 1; return current; },
+      getAllowedElementById: (id) => current.find((record) => record.id === id),
+      resolveAssetPath: (p) => repo.resolveAssetPath(p),
+    };
+    const first = browseCatalog(changing, { mode: "elements", limit: 2, images: false });
+    const second = browseCatalog(changing, { mode: "elements", limit: 3, cursor: first.nextCursor });
+    expect(first.status).toBe("ok");
+    expect(second.items.map((item) => item.id)).not.toContain(first.items[0]?.id);
+    expect(calls).toBe(1);
+    browseCatalog(changing, { mode: "elements", query: "hero" });
+    expect(calls).toBe(2);
+
+    current = records.slice(0, 3);
+    version = "cache-v2";
+    const updated = browseCatalog(changing, { mode: "elements" });
+    expect(updated.total).toBe(3);
+    expect(calls).toBe(3);
+    expect(browseCatalog(changing, { mode: "elements", cursor: first.nextCursor }).status).toBe("catalog_changed");
+  });
+
   it("applies binding filters and returns empty for unknown kinds without unrelated fallbacks", () => {
     const unknown = browseCatalog(repo, { kind: "nonexistent-widget" });
     expect(unknown.status).toBe("empty");

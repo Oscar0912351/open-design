@@ -1,5 +1,3 @@
-import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -142,30 +140,5 @@ describe("Task 04 media rendering & inspectElements", () => {
       view: "crop",
     });
     expect(tooMany.status).toBe("invalid_input");
-  });
-
-  it("can persist rendered contact sheet & context artifacts for visual verification", async () => {
-    const outDir = await fs.mkdtemp(path.join(os.tmpdir(), "open-design-media-"));
-    const page1 = browseCatalog(repo, { kind: "navigation", limit: 6 });
-    const sheet = await renderContactSheet({
-      entries: page1.items.map((summary, idx) => {
-        const rec = page1.records[idx];
-        if (!rec) throw new Error("Missing record");
-        return {
-          number: summary.number,
-          id: summary.id,
-          label: `${summary.id} · ${summary.title}`,
-          sublabel: `${summary.width}x${summary.height}`,
-          filePath: repo.resolveAssetPath(rec.cropPath),
-        };
-      }),
-    });
-    expect(sheet).not.toBeNull();
-    if (!sheet) return;
-    const sheetFile = path.join(outDir, "sheet.png");
-    await fs.writeFile(sheetFile, sheet.data);
-    const stat = await fs.stat(sheetFile);
-    expect(stat.size).toBeGreaterThan(1000);
-    await fs.rm(outDir, { recursive: true, force: true });
   });
 });

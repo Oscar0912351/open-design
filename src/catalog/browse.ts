@@ -16,6 +16,47 @@ import {
 } from "./contract.js";
 
 const DEFAULT_LIMIT = 6;
+const MAX_ORDERINGS_PER_REPOSITORY = 8;
+
+type RankedEntry = { record: CatalogElementRecord; sortKey: SortKey; kindCount?: number };
+const orderings = new WeakMap<CatalogRepository, {
+  version: string;
+  results: Map<string, RankedEntry[]>;
+}>();
+
+function cachedOrdering(repository: CatalogRepository, key: string, build: () => RankedEntry[]): RankedEntry[] {
+  let cache = orderings.get(repository);
+  if (!cache || cache.version !== repository.catalogVersion) {
+    cache = { version: repository.catalogVersion, results: new Map() };
+    orderings.set(repository, cache);
+  }
+  const hit = cache.results.get(key);
+  if (hit) {
+    cache.results.delete(key);
+    cache.results.set(key, hit);
+    return hit;
+  }
+  const result = build();
+  cache.results.set(key, result);
+  if (cache.results.size > MAX_ORDERINGS_PER_REPOSITORY) {
+    const oldest = cache.results.keys().next().value;
+    if (oldest !== undefined) cache.results.delete(oldest);
+  }
+  return result;
+}
+
+function firstAfter(ordered: RankedEntry[], afterKey: SortKey | null): number {
+  if (!afterKey) return 0;
+  let low = 0;
+  let high = ordered.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    const entry = ordered[mid];
+    if (entry && compareSortKeys(entry.sortKey, afterKey) <= 0) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
 
 const cursorPayloadSchema = z.object({
   v: z.literal(1),
@@ -212,9 +253,47 @@ export function browseCatalog(
     afterKey = decoded.afterKey;
   }
 
-  const allAllowed = repository.listAllowedElements().filter((item) => inSelection(item, selection));
-  const target = like ? repository.getAllowedElementById(like) : undefined;
-  if (like && !target) {
+  const orderingKey = JSON.stringify([mode, selection, normKind, normViewport, normQuery, onlyCode, theme, like]);
+  // The catalog stays fixed for its version; only the cursor and response size vary by page.
+  const ordered = cachedOrdering(repository, orderingKey, () => {
+    const allAllowed = repository.listAllowedElements().filter((item) => inSelection(item, selection));
+    const target = like ? repository.getAllowedElementById(like) : undefined;
+    if (like && !target) return [];
+    const likeOrder = new Map((target?.similar ?? []).map((id, i) => [id, i]));
+
+    if (mode === "index") {
+      const grouped = new Map<string, CatalogElementRecord[]>();
+      for (const rec of allAllowed) {
+        const bucket = grouped.get(rec.kind);
+        if (bucket) bucket.push(rec);
+        else grouped.set(rec.kind, [rec]);
+      }
+      return Array.from(grouped.entries())
+        .map(([kind, bucket]) => {
+          bucket.sort((a, b) =>
+            compareSortKeys(
+              [orderValue(0, a), normalizeText(a.title), a.id],
+              [orderValue(0, b), normalizeText(b.title), b.id],
+            ),
+          );
+          const rep = bucket[0];
+          if (!rep) throw new Error(`Empty kind bucket for ${kind}`);
+          return {
+            record: rep,
+            sortKey: [kind === "website" ? -2 : kind === "interface" ? -1 : 0, kind, rep.id] as SortKey,
+            kindCount: bucket.length,
+          };
+        })
+        .sort((a, b) => compareSortKeys(a.sortKey, b.sortKey));
+    }
+    const candidates = allAllowed.filter((rec) =>
+      (!normKind || rec.kind === normKind) && (!normViewport || rec.viewport === normViewport) &&
+      (!onlyCode || rec.code) && (!theme || rec.design?.theme === theme),
+    );
+    return rankRecords(candidates, normQuery, like ? likeOrder : undefined);
+  });
+
+  if (like && !repository.getAllowedElementById(like)) {
     return {
       status: "invalid_input",
       mode,
@@ -228,55 +307,10 @@ export function browseCatalog(
       message: "Unknown like id.",
     };
   }
-  const likeOrder = new Map((target?.similar ?? []).map((id, i) => [id, i]));
-
-  interface RankedEntry {
-    record: CatalogElementRecord;
-    sortKey: SortKey;
-    kindCount?: number;
-  }
-
-  let ordered: RankedEntry[];
-
-  if (mode === "index") {
-    const grouped = new Map<string, CatalogElementRecord[]>();
-    for (const rec of allAllowed) {
-      const bucket = grouped.get(rec.kind);
-      if (bucket) bucket.push(rec);
-      else grouped.set(rec.kind, [rec]);
-    }
-
-    ordered = Array.from(grouped.entries())
-      .map(([kind, bucket]) => {
-        bucket.sort((a, b) =>
-          compareSortKeys(
-            [orderValue(0, a), normalizeText(a.title), a.id],
-            [orderValue(0, b), normalizeText(b.title), b.id],
-          ),
-        );
-        const rep = bucket[0];
-        if (!rep) {
-          throw new Error(`Empty kind bucket for ${kind}`);
-        }
-        return {
-          record: rep,
-          sortKey: [kind === "website" ? -2 : kind === "interface" ? -1 : 0, kind, rep.id] as SortKey,
-          kindCount: bucket.length,
-        };
-      })
-      .sort((a, b) => compareSortKeys(a.sortKey, b.sortKey));
-  } else {
-    const candidates = allAllowed.filter((rec) =>
-      (!normKind || rec.kind === normKind) && (!normViewport || rec.viewport === normViewport) &&
-      (!onlyCode || rec.code) && (!theme || rec.design?.theme === theme),
-    );
-    ordered = rankRecords(candidates, normQuery, like ? likeOrder : undefined);
-  }
 
   const total = ordered.length;
-  const remaining = afterKey
-    ? ordered.filter((entry) => compareSortKeys(entry.sortKey, afterKey) > 0)
-    : ordered;
+  const start = firstAfter(ordered, afterKey);
+  const remaining = ordered.slice(start, start + limit + 1);
 
   const pageEntries = remaining.slice(0, limit);
   const hasMore = remaining.length > limit;

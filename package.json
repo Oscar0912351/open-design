@@ -9,7 +9,7 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p web",
+    "typecheck": "tsc -p tsconfig.json --noEmit --incremental --tsBuildInfoFile node_modules/.tmp/node.tsbuildinfo && tsc -p web --incremental --tsBuildInfoFile node_modules/.tmp/web.tsbuildinfo",
     "lint": "eslint src scripts tests web",
     "test": "vitest run",
     "bench:relevance": "tsx scripts/bench-relevance.ts",

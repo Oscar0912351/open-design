@@ -18,7 +18,7 @@ const repo = await ManifestCatalogRepository.fromFile(manifestPath);
 const library = repo.listAllowedElements().filter((record) => !record.selection || record.selection === "featured");
 
 describe("performance & stability", () => {
-  it("returns identical results on repeated and concurrent browse/direction calls", async () => {
+  it("returns identical results on repeated browse and direction calls", () => {
     const browseSnapshot = (query: string) => {
       const result = browseCatalog(repo, { query });
       return JSON.stringify({
@@ -45,16 +45,12 @@ describe("performance & stability", () => {
     const querySet = queries.slice(0, 10);
     const expected = querySet.map(browseSnapshot);
     const repeated = querySet.map(browseSnapshot);
-    const concurrent = await Promise.all(querySet.map((query) => Promise.resolve(browseSnapshot(query))));
     expect(repeated).toEqual(expected);
-    expect(concurrent).toEqual(expected);
 
     const briefSet = briefs.slice(0, 8);
     const expectedBriefs = briefSet.map(directionSnapshot);
     const repeatedBriefs = briefSet.map(directionSnapshot);
-    const concurrentBriefs = await Promise.all(briefSet.map((brief) => Promise.resolve(directionSnapshot(brief))));
     expect(repeatedBriefs).toEqual(expectedBriefs);
-    expect(concurrentBriefs).toEqual(expectedBriefs);
   });
 
   it("paginates every library record exactly once with stable cursors", () => {

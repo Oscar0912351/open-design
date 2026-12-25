@@ -1,6 +1,12 @@
 name: Verify and deploy Open Design
 
-on: [push, pull_request, workflow_dispatch]
+# Branches are verified through their pull request; a plain push trigger would run
+# the whole workflow, image build included, twice for every commit on a PR.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,9 +21,10 @@ env:
   DEPLOYS: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
 
 jobs:
-  verify:
+  checks:
+    name: Checks (typecheck, lint, tests)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,11 +57,29 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
-      - run: npm run build
+
+  # The checks and the production image are independent, so they run on two
+  # runners at the same time instead of one after the other.
+  image:
+    name: Production image and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Build app (also typechecks)
+        run: npm run build
       - uses: docker/setup-buildx-action@v3
       # The image layer with production dependencies is reused from the Actions
       # cache, so sharp and the other packages are not installed on every run.
+      # Pull requests only read the cache; saving it is left to main so a PR
+      # does not spend ~19s exporting layers.
       - name: Build production image
+        if: env.DEPLOYS == 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -62,37 +87,24 @@ jobs:
           tags: open-design:${{ github.sha }}
           cache-from: type=gha,scope=open-design
           cache-to: type=gha,mode=max,scope=open-design
+      - name: Build production image (PR, read cache only)
+        if: env.DEPLOYS != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: open-design:${{ github.sha }}
+          cache-from: type=gha,scope=open-design
       - name: Smoke-test production image
         run: |
           docker run -d --rm --name smoke -p 127.0.0.1:18787:8787 "open-design:$GITHUB_SHA"
           trap 'docker stop smoke' EXIT
           curl -fsS --retry 10 --retry-all-errors --retry-delay 1 --max-time 5 http://127.0.0.1:18787/ready
           curl -fsS http://127.0.0.1:18787/ | grep -F 'Open Design'
-      - if: env.DEPLOYS == 'true'
-        run: docker save "open-design:$GITHUB_SHA" | gzip -1 > "$RUNNER_TEMP/image.tar.gz"
-        shell: bash
-      - uses: actions/upload-artifact@v4
-        if: env.DEPLOYS == 'true'
-        with:
-          name: open-design-image
-          path: ${{ runner.temp }}/image.tar.gz
-          compression-level: 0
-          retention-days: 1
-
-  deploy:
-    needs: verify
-    # A job condition cannot read env, so repeat the deploy test from above.
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    concurrency:
-      group: open-design-production
-      cancel-in-progress: false
-    steps:
-      # Stop before the image download when a newer commit already won.
-      # gh is preinstalled on the runner, so no checkout is needed here.
+      # Stop before the image transfer when a newer commit already won.
       - name: Check this run still matches main
         id: current
+        if: env.DEPLOYS == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -104,13 +116,10 @@ jobs:
             echo "match=false" >> "$GITHUB_OUTPUT"
             echo "::notice::A newer commit is on main; skipping this deploy."
           fi
-      - uses: actions/download-artifact@v4
-        if: steps.current.outputs.match == 'true'
-        with:
-          name: open-design-image
-          path: ${{ runner.temp }}
+      # The image is streamed straight to the deploy handler. This removes the
+      # artifact upload/download round trip and the second job queue wait.
       - name: Deploy verified image to Contabo
-        if: steps.current.outputs.match == 'true'
+        if: env.DEPLOYS == 'true' && steps.current.outputs.match == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -137,4 +146,4 @@ jobs:
           ssh-keygen -y -P '' -f "$key" > /dev/null
           remote=(ssh -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=30
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" "$SSH_USER@$SSH_HOST")
-          "${remote[@]}" deploy "$GITHUB_SHA" < "$RUNNER_TEMP/image.tar.gz"
+          docker save "open-design:$GITHUB_SHA" | gzip -1 | "${remote[@]}" deploy "$GITHUB_SHA"

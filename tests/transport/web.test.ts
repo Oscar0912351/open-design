@@ -3,13 +3,30 @@ import sharp from "sharp";
 import { expect, it } from "vitest";
 import { ManifestCatalogRepository } from "../../src/catalog/manifestAdapter.js";
 import { buildApp } from "../../src/server/app.js";
-import { registerDemoWeb } from "../../src/server/web.js";
+import { inspectElements } from "../../src/catalog/inspect.js";
+import { buildSampleDetails, registerDemoWeb } from "../../src/server/web.js";
 
 const repository = await ManifestCatalogRepository.fromFile(
   path.resolve(import.meta.dirname, "../../fixtures/manifest.json"),
 );
 const root = path.resolve(import.meta.dirname, "../../web/art");
 const bearerToken = "demo-web-test-only";
+
+it("builds the same sample details as inspecting every record", async () => {
+  const details = buildSampleDetails(repository);
+  const records = repository.listAllowedElements();
+  expect(details.map((item) => item.id)).toEqual(records.map((record) => record.id));
+  for (const [index, record] of records.entries()) {
+    const { items } = await inspectElements(repository, {
+      ids: [record.id],
+      view: "crop",
+      images: false,
+    });
+    expect(JSON.stringify(details[index])).toBe(
+      JSON.stringify({ ...items[0], tags: record.tags }),
+    );
+  }
+});
 
 it("keeps sample routes off the MCP-only server", async () => {
   const app = buildApp({ repository, bearerToken });

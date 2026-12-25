@@ -10,8 +10,13 @@ import {
 import { promisify } from "node:util";
 import fastifyStatic from "@fastify/static";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { CatalogRepository, InspectedElementOk } from "../catalog/contract.js";
+import type {
+  CatalogElementRecord,
+  CatalogRepository,
+  InspectedElementOk,
+} from "../catalog/contract.js";
 import { inspectElements, readCodeBundle } from "../catalog/inspect.js";
+import { inSelection } from "../catalog/search.js";
 
 const brotli = promisify(brotliCompress);
 const gzipAsync = promisify(gzip);
@@ -139,26 +144,98 @@ function toCard(item: SampleDetail): SampleCard {
   return card;
 }
 
-async function buildSamples(repository: CatalogRepository): Promise<SampleDetail[]> {
+function publicCode(code: NonNullable<CatalogElementRecord["code"]>): Omit<NonNullable<InspectedElementOk["code"]>, "path"> {
+  return Object.fromEntries(
+    Object.entries(code).filter(([key]) => key !== "path"),
+  ) as Omit<NonNullable<InspectedElementOk["code"]>, "path">;
+}
+
+/**
+ * The detail object `inspectElements(repository, { ids: [id], view: "crop",
+ * images: false })` returns for one allowed record, built straight from the
+ * record. The sample list used to call `inspectElements` once per record, which
+ * re-validated the input and re-scanned the catalog for every website's
+ * `details` list (O(n²) over 3,805 records). Keep the exact key order: the
+ * serialized cards and their etag must stay byte-for-byte identical.
+ */
+function sampleDetail(
+  repository: CatalogRepository,
+  record: CatalogElementRecord,
+  childrenByPage: Map<string, CatalogElementRecord[]>,
+): SampleDetail {
+  const website = record.kind === "website" || record.kind === "interface";
+  const page = record.pageId ? repository.getAllowedElementById(record.pageId) : undefined;
+  const contextAvailable = Boolean(record.contextPath && record.contextRect);
+  const similar = record.similar?.length
+    ? record.similar
+        .map((similarId) => repository.getAllowedElementById(similarId))
+        .filter((item): item is CatalogElementRecord => item !== undefined && inSelection(item))
+        .map(({ id, title, kind }) => ({ id, title, kind }))
+    : undefined;
+  const details = website
+    ? (childrenByPage.get(record.id) ?? [])
+        .filter((item) => inSelection(item) || item.selection === record.selection)
+        .map(({ id, title, kind }) => ({ id, title, kind }))
+    : undefined;
+
+  const item: InspectedElementOk = {
+    status: "ok",
+    id: record.id,
+    revision: record.revision,
+    kind: record.kind,
+    title: record.title,
+    viewport: record.viewport,
+    width: record.width,
+    height: record.height,
+    alt: record.alt,
+    usage: record.usage,
+    ...(record.selection ? { selection: record.selection } : {}),
+    ...(record.usage === "reusable" && record.componentRef
+      ? { componentRef: record.componentRef }
+      : {}),
+    ...(record.observation ? { observation: record.observation } : {}),
+    ...(record.observedAt ? { observedAt: record.observedAt } : {}),
+    source: {
+      id: record.source.id,
+      title: record.source.title,
+      origin: record.source.origin,
+      owner: record.source.owner,
+      rights: record.source.rights,
+      reviewedAt: record.source.reviewedAt,
+    },
+    view: "crop",
+    contextAvailable,
+    ...(record.motionFrames ? { motionFrames: record.motionFrames } : {}),
+    ...(record.code ? { code: publicCode(record.code) } : {}),
+    ...(record.quality !== undefined ? { quality: record.quality } : {}),
+    ...(record.design ? { design: record.design } : {}),
+    ...(similar ? { similar } : {}),
+    ...(page ? { page: { id: page.id, title: page.title } } : {}),
+    ...(website
+      ? { sliceCount: Math.ceil(record.height / 1000), details: details ?? [] }
+      : {}),
+  };
+  return { ...item, tags: record.tags };
+}
+
+/** Every allowed reference, in repository order, without the per-record inspect walk. */
+export function buildSampleDetails(repository: CatalogRepository): SampleDetail[] {
   const records = repository.listAllowedElements();
-  return Promise.all(
-    records.map(async ({ id, tags }) => {
-      const { items } = await inspectElements(repository, {
-        ids: [id],
-        view: "crop",
-        images: false,
-      });
-      const item = items[0];
-      if (item?.status !== "ok") throw new Error("Sample unavailable");
-      return { ...item, tags };
-    }),
-  );
+  const childrenByPage = new Map<string, CatalogElementRecord[]>();
+  for (const record of records) {
+    if (!record.pageId) continue;
+    const children = childrenByPage.get(record.pageId);
+    if (children) children.push(record);
+    else childrenByPage.set(record.pageId, [record]);
+  }
+  return records.map((record) => sampleDetail(repository, record, childrenByPage));
 }
 
 function payloadFor(repository: CatalogRepository): Promise<Payload> {
   const existing = payloads.get(repository);
   if (existing) return existing;
-  const built = buildSamples(repository).then((items) => {
+  const built = Promise.resolve().then(() => {
+    const items = buildSampleDetails(repository);
     const cards = items.map(toCard);
     const json = Buffer.from(JSON.stringify(cards), "utf8");
     const etag = `"od-${createHash("sha256").update(json).digest("base64url").slice(0, 20)}"`;
@@ -231,6 +308,16 @@ async function sendSamples(
     return reply.send(compressed);
   }
   return reply.send(body);
+}
+
+/**
+ * Build and pre-compress the sample payload after listen, so the first visitor
+ * after a restart does not pay the one-time build or compression cost. A
+ * failure leaves the lazy path in place for the first request to retry.
+ */
+export async function warmDemoWeb(repository: CatalogRepository): Promise<void> {
+  const payload = await payloadFor(repository);
+  await Promise.all([encode(payload, "br"), encode(payload, "gzip")]);
 }
 
 // Never mount this on a private production catalog.

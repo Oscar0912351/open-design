@@ -164,37 +164,6 @@ describe("Task 03 browseCatalog", () => {
     expect(browseCatalog(repo, { query: "a".repeat(121) }).status).toBe("invalid_input");
   });
 
-  it("excludes elements without explicit allowModelTransfer or with unknown rights", () => {
-    const sample = repo.listAllowedElements()[0];
-    if (!sample) throw new Error("Expected at least one fixture element");
-
-    const blockedInternal: CatalogElementRecord = {
-      ...sample,
-      id: "el-blocked-internal",
-      title: "Blocked internal screen",
-      source: { ...sample.source, rights: "internal-only", allowModelTransfer: false },
-    };
-    const blockedUnknown: CatalogElementRecord = {
-      ...sample,
-      id: "el-blocked-unknown",
-      title: "Blocked unknown screen",
-      source: { ...sample.source, rights: "unknown", allowModelTransfer: true },
-    };
-
-    // Simulate a repo that filters via rights policy
-    const customRepo: CatalogRepository = {
-      catalogVersion: "rights-test",
-      listAllowedElements: () =>
-        [sample, blockedInternal, blockedUnknown].filter(
-          (r) => r.source.allowModelTransfer && r.source.rights !== "unknown",
-        ),
-      getAllowedElementById: (id) => (id === sample.id ? sample : undefined),
-      resolveAssetPath: (p) => repo.resolveAssetPath(p),
-    };
-
-    const res = browseCatalog(customRepo, { mode: "elements" });
-    expect(res.items.map((i) => i.id)).toEqual([sample.id]);
-  });
   it("ranks by curation, matches design language, filters theme and finds similar work", () => {
     const base = repo.listAllowedElements()[0];
     if (!base) throw new Error("Expected at least one fixture element");

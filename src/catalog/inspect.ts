@@ -321,19 +321,6 @@ export async function inspectElements(
       }
 
       totalBase64Bytes += rendered.base64Bytes;
-      if (totalBase64Bytes > maxTotalBudget) {
-        return {
-          status: "request_fewer",
-          view,
-          catalogVersion: repository.catalogVersion,
-          items: entries,
-          images: [],
-          imageStatus: "request_fewer",
-          totalBase64Bytes: 0,
-          message:
-            "Combined images exceed the 2 MiB payload budget. Inspect fewer IDs per call.",
-        };
-      }
 
       const targetEntry = entries[item.entryIndex];
       if (targetEntry && targetEntry.status === "ok") {

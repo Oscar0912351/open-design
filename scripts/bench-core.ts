@@ -90,7 +90,6 @@ function check(name: string, ok: boolean, detail = ""): void {
 const report: Record<string, unknown> = {};
 const outArg = process.argv.find((arg) => arg.startsWith("--out="))?.slice("--out=".length) ?? "";
 
-// ---- Repository + search/browse/directions ----
 const repoLoad = await timed(() => ManifestCatalogRepository.fromFile(path.resolve("fixtures/pages.json")));
 const repo = repoLoad.value;
 const all = repo.listAllowedElements();
@@ -146,7 +145,6 @@ check("browse: 120 queries all return usable status", browseFailures === 0, `${b
 check("browse: full library pagination visits each record once", seen.size === library.length && seenCount.total === library.length && !cursor,
   `${pages} pages, ${seen.size}/${library.length} unique, ${seenCount.total} items`);
 
-// ---- inspect + media renders ----
 const contextRecord = must(all.find((record) => record.contextPath && record.contextRect), "context record");
 const longPage = must(all.find((record) => (record.kind === "website" || record.kind === "interface") && record.height > 2500), "long page");
 const codeRecord = must(all.find((record) => record.code?.path), "bundled code record");
@@ -164,7 +162,6 @@ check("inspect: crop render is cached after first call", cropWarm.ms < 5 && crop
 check("inspect: context render is cached after first call", contextWarm.ms < 5 && contextWarm.value.totalBase64Bytes === contextCold.value.totalBase64Bytes,
   `cold ${contextCold.ms.toFixed(1)} ms, warm ${contextWarm.ms.toFixed(2)} ms`);
 
-// ---- HTTP sample routes ----
 const webRoot = fs.existsSync(path.resolve("dist/web/index.html")) ? path.resolve("dist/web") : path.resolve("web");
 const bearerToken = "bench-core-token-0123456789";
 const app = buildApp({ repository: repo, bearerToken });
@@ -222,7 +219,6 @@ check("web: concurrent cold /api/samples builds one shared payload",
 await app.close();
 await freshApp.close();
 
-// ---- determinism, concurrency, adversarial input ----
 const probeQueries = queryList.slice(0, 12);
 const browseSnapshot = (query: string) => {
   const result = browseCatalog(repo, { query });
@@ -299,7 +295,6 @@ check("stability: concurrent identical renders share one producer", produceCount
 check("stability: failed render is not cached and a retry succeeds", failureRejected && retried !== null && failureAttempts === 2,
   `attempts ${failureAttempts}`);
 
-// ---- SQLite usage accounting ----
 const usageDir = fs.mkdtempSync(path.join(os.tmpdir(), "open-design-usage-bench-"));
 const usage = new Usage(path.join(usageDir, "bench.sqlite"), Buffer.alloc(32, 7));
 const created = usage.create("bench-owner", "bench-key");
@@ -315,7 +310,6 @@ for (let i = 0; i < 20; i += 1) summaryTimes.push((await timed(() => usage.summa
 usage.close();
 fs.rmSync(usageDir, { recursive: true, force: true });
 
-// ---- Report ----
 const memory = process.memoryUsage();
 const metrics = {
   catalog: { version: repo.catalogVersion, allowed: all.length, library: library.length },

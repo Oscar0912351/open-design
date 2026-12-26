@@ -1,5 +1,4 @@
 import { inSelection, orderValue, rankRecords, compareSortKeys, type SortKey } from "./search.js";
-export { briefTerms, matchedTerms } from "./search.js";
 import { z } from "zod";
 import {
   exploreInputSchema,

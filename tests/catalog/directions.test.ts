@@ -1,6 +1,6 @@
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { briefTerms } from "../../src/catalog/browse.js";
+import { parseSearch } from "../../src/catalog/search.js";
 import { suggestDirections } from "../../src/catalog/directions.js";
 import { ManifestCatalogRepository } from "../../src/catalog/manifestAdapter.js";
 
@@ -101,7 +101,7 @@ describe("suggestDirections", () => {
   });
 
   it("extracts brief terms without stopwords or duplicates", () => {
-    expect(briefTerms("A modern, clean website for our AI company")).toEqual(["clean", "ai"]);
-    expect(briefTerms("3D 3d glass")).toEqual(["3d", "glass"]);
+    expect(parseSearch("A modern, clean website for our AI company", true).terms).toEqual(["clean", "ai"]);
+    expect(parseSearch("3D 3d glass", true).terms).toEqual(["3d", "glass"]);
   });
 });

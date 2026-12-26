@@ -3,12 +3,12 @@ import { browseCatalog } from "../src/catalog/browse.js";
 import { suggestDirections } from "../src/catalog/directions.js";
 import { tasks } from "./relevance-cases.js";
 
-export function evaluate(repo: CatalogRepository, cases = tasks) {
+export function evaluate(repo: CatalogRepository) {
   const catalog = repo.listAllowedElements()
     .filter(item => !item.selection || item.selection === "featured")
     .map(item => [item.id, [item.kind, item.title, ...item.tags, ...(item.design?.traits ?? []),
       item.viewport, item.design?.theme, item.motionFrames ? "motion" : ""].join(" ").toLowerCase()] as const);
-  return cases.map(([query, ...criteria]) => {
+  return tasks.map(([query, ...criteria]) => {
     const search = browseCatalog(repo, { query });
     const suggestions = suggestDirections(repo, { brief: query });
     const matches = new Set(catalog.filter(([, text]) => criteria.every(test => test.test(text))).map(([id]) => id));

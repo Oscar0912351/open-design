@@ -4,7 +4,6 @@ import { cachedRender, renderKey } from "./cache.js";
 import {
   encodeRenderedPixels,
   MAX_CALL_BASE64_BYTES,
-  MAX_DETAIL_LONG_SIDE,
   validateRectInBounds,
 } from "./crop.js";
 
@@ -20,10 +19,8 @@ export async function renderContextView(options: {
   id: string;
   contextFilePath: string;
   rect: PixelRect;
-  maxLongSide?: number | undefined;
   maxBase64Bytes?: number | undefined;
 }): Promise<RenderedImageAsset | null> {
-  const maxLongSide = options.maxLongSide ?? MAX_DETAIL_LONG_SIDE;
   const maxBase64Bytes = options.maxBase64Bytes ?? MAX_CALL_BASE64_BYTES;
 
   const render = async (): Promise<RenderedImageAsset | null> => {
@@ -74,7 +71,6 @@ export async function renderContextView(options: {
       composited.info.channels,
       options.id,
       maxBase64Bytes,
-      maxLongSide,
     );
   };
 
@@ -83,7 +79,6 @@ export async function renderContextView(options: {
       "context",
       options.contextFilePath,
       options.rect,
-      maxLongSide,
       maxBase64Bytes,
     ]),
     render,

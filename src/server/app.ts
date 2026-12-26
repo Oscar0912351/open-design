@@ -26,10 +26,7 @@ function isBearerAuthorized(
   const presented = match?.[1];
   if (!presented) return false;
   const presentedDigest = sha256Digest(presented);
-  return (
-    presentedDigest.length === expectedDigest.length &&
-    crypto.timingSafeEqual(presentedDigest, expectedDigest)
-  );
+  return crypto.timingSafeEqual(presentedDigest, expectedDigest);
 }
 
 export function buildApp(config: AppConfig): FastifyInstance {

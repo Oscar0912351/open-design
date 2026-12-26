@@ -32,7 +32,6 @@ export const sourceSchema = z.object({
   allowModelTransfer: z.boolean(),
   reviewedAt: z.string().min(1),
 });
-export type CatalogSource = z.infer<typeof sourceSchema>;
 
 export const codeFileSchema = z.object({
   path: z.string().min(1),
@@ -113,7 +112,6 @@ export const manifestSchema = z.object({
   generatedAt: z.string().min(1),
   items: z.array(catalogElementRecordSchema),
 });
-export type CatalogManifest = z.infer<typeof manifestSchema>;
 
 export const exploreInputSchema = z
   .object({
@@ -162,8 +160,6 @@ export const inspectInputSchema = z
     images: z.boolean().optional(),
   })
   .strict();
-
-export type InspectInput = z.infer<typeof inspectInputSchema>;
 
 export interface FieldError {
   field: string;

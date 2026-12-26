@@ -112,7 +112,6 @@ function pick(png: Candidate | null, jpeg: Candidate, maxBase64Bytes: number): C
   const pngFits = png !== null && png.base64Bytes <= maxBase64Bytes;
   if (png && pngFits && (!jpegFits || png.base64Bytes <= jpeg.base64Bytes * PNG_PREFERENCE_RATIO)) return png;
   if (jpegFits) return jpeg;
-  if (png && pngFits) return png;
   return null;
 }
 
@@ -188,10 +187,8 @@ export async function renderCropDetail(options: {
   id: string;
   filePath: string;
   rect?: PixelRect | undefined;
-  maxLongSide?: number | undefined;
   maxBase64Bytes?: number | undefined;
 }): Promise<RenderedImageAsset | null> {
-  const maxLongSide = options.maxLongSide ?? MAX_DETAIL_LONG_SIDE;
   const maxBase64Bytes = options.maxBase64Bytes ?? MAX_CALL_BASE64_BYTES;
 
   const render = async (): Promise<RenderedImageAsset | null> => {
@@ -211,8 +208,8 @@ export async function renderCropDetail(options: {
     // from raw pixels instead of re-decoding (or re-encoding) the fitted image.
     const fitted = await oriented
       .resize({
-        width: maxLongSide,
-        height: maxLongSide,
+        width: MAX_DETAIL_LONG_SIDE,
+        height: MAX_DETAIL_LONG_SIDE,
         fit: "inside",
         withoutEnlargement: true,
       })
@@ -226,7 +223,6 @@ export async function renderCropDetail(options: {
       fitted.info.channels,
       options.id,
       maxBase64Bytes,
-      maxLongSide,
     );
   };
 
@@ -235,7 +231,6 @@ export async function renderCropDetail(options: {
       "crop",
       options.filePath,
       options.rect ?? null,
-      maxLongSide,
       maxBase64Bytes,
     ]),
     render,

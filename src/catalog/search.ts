@@ -189,10 +189,6 @@ export function parseSearch(input: string, brief = false) {
   return { terms: [...terms].slice(0, brief ? 12 : 60), excluded: [...excluded] };
 }
 
-export function briefTerms(brief: string): string[] {
-  return parseSearch(brief, true).terms;
-}
-
 function vocabulary(text: string) {
   const words = new Set<string>();
   for (const token of tokensOf(text)) {
